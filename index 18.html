@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Le paf d’Idan en 3D</title>
+<meta name="claude:search" content="Atlas d'anatomie humaine en 3D pour réviser : un modèle du corps masculin ou féminin qu'on fait tourner, avec 15 calques (nerveux, squelette, muscles, organes…) à afficher, rendre transparents ou effacer, et la liste de près de 500 structures. Un mode jeu façon quiz à cliquer demande de retrouver une structure sur le modèle, avec pourcentage de réussite et chronomètre. Interface sombre, style atlas anatomique interactif.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Plan : scène 3D plein écran, panneaux vitrés à gauche (calques) et à droite (liste), barre du haut, fiches flottantes. */
+:root{--bg:#0b1020;--panel:rgba(16,22,40,.86);--line:rgba(140,170,255,.14);--txt:#e8edf8;--mut:#8f9bb8;--acc:#5b8cff;--good:#22e07a;--bad:#ff4d6a;--warn:#ffa21a;--r:14px}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(1200px 800px at 50% 35%,#1a2547 0%,#0b1020 60%,#070a14 100%);color:var(--txt);font:14px/1.4 Inter,system-ui,sans-serif}
+button{font:inherit;color:inherit;cursor:pointer}svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;flex:none;box-shadow:0 0 0 2px rgba(255,255,255,.08)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body data-mode="rev">
+<style>
+#c{position:fixed;inset:0;width:100vw;height:100vh;display:block;outline:none}
+#loading{position:fixed;inset:0;display:grid;place-items:center;color:var(--mut);font-size:15px;z-index:50}#loading .ld{display:grid;gap:12px;justify-items:center;text-align:center;max-width:80vw}#loading b{display:block;width:240px;height:4px;border-radius:4px;background:rgba(127,160,255,.18);overflow:hidden}#loading i{display:block;height:100%;width:0;background:#7aa7ff;transition:width .2s}
+header{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:14px;padding:6px 8px 6px 16px;background:var(--panel);border:1px solid var(--line);border-radius:999px;backdrop-filter:blur(10px);z-index:20;white-space:nowrap}
+header h1{font-size:14px;margin:0;font-weight:700;letter-spacing:.2px;display:flex;align-items:center;gap:8px}
+header h1 svg{width:20px;height:20px;color:var(--acc)}
+#tabs{display:flex;background:rgba(255,255,255,.05);border-radius:999px;padding:3px}
+#tabs button{border:0;background:none;padding:6px 16px;border-radius:999px;color:var(--mut);font-weight:600}
+#tabs button.on{background:var(--acc);color:#fff}
+#helpbtn{border:1px solid var(--line);background:none;border-radius:50%;width:30px;height:30px;color:var(--mut);font-weight:700}
+</style>
+<button class="tog l open" id="foldL" title="Replier les calques" aria-label="Replier les calques"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/><rect class="bar" x="6" y="7" width="4" height="10" rx="1.2" fill="currentColor" stroke="none"/><path class="chev" d="M15.5 9.5 13 12l2.5 2.5"/></svg></button><button class="tog r open" id="foldR" title="Replier la liste" aria-label="Replier la liste"><svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="3.2"/><rect class="bar" x="6" y="7" width="4" height="10" rx="1.2" fill="currentColor" stroke="none"/><path class="chev" d="M15.5 9.5 13 12l2.5 2.5"/></svg></button>
+<header>
+  <h1><svg viewBox="0 0 24 24"><circle cx="12" cy="4.5" r="2.5"/><path d="M12 7v8M7 10h10M12 15l-3 7M12 15l3 7"/></svg>Le paf d’Idan en 3D</h1>
+  <div id="tabs"><button data-mode="rev" class="on"><svg class="lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path class="shackle" d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Révision</button><button data-mode="game">Jeu</button></div>
+  <button id="helpbtn" title="Aide">?</button>
+</header>
+
+<style>
+.panel{position:fixed;top:64px;bottom:76px;width:330px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(10px);z-index:15;display:flex;flex-direction:column;transition:transform .25s ease}
+.panel.left{left:12px}.panel.right{right:12px;width:340px}
+.panel.left.closed{transform:translateX(calc(-100% + 34px))}.panel.right.closed{transform:translateX(calc(100% - 34px))}
+.phead{display:flex;align-items:center;gap:8px;padding:12px 12px 10px 14px;border-bottom:1px solid var(--line)}
+.phead h3{margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut);flex:1}
+.fold{border:0;background:rgba(255,255,255,.06);border-radius:8px;width:24px;height:24px;display:grid;place-items:center;color:var(--mut)}
+.left.closed .fold svg,.right:not(.closed) .fold svg{transform:rotate(180deg)}
+.right.closed .fold svg{transform:none}
+.pbody{overflow:auto;flex:1;padding:6px 6px 10px}
+.pbody::-webkit-scrollbar{width:8px}.pbody::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:8px}
+.closed .pbody,.closed .phead h3,.closed .phead input{visibility:hidden}
+.lrow{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:9px}
+.lrow:hover{background:rgba(255,255,255,.04)}
+.lrow.all{border-bottom:1px solid var(--line);border-radius:0;margin-bottom:4px;padding-bottom:9px}
+.lrow.na{opacity:.4}
+.lname{flex:1;font-size:12.5px;line-height:1.25}
+.seg{display:flex;background:rgba(255,255,255,.05);border-radius:8px;padding:2px;flex:none}
+.seg button{border:0;background:none;width:27px;height:23px;border-radius:6px;color:#66708c;display:grid;place-items:center}
+.seg button svg{width:15px;height:15px}
+.seg button.on{background:rgba(91,140,255,.25);color:#cfe0ff}
+.seg button[data-m=h].on{background:rgba(255,77,106,.2);color:#ffb3c0}
+</style>
+<aside class="panel left" id="lp">
+  <div class="phead"><h3>Calques</h3></div>
+  <div class="pbody" id="layers"></div>
+</aside>
+
+<style>
+.right .phead{flex-wrap:wrap}
+#search{width:100%;margin-top:8px;background:rgba(255,255,255,.06);border:1px solid var(--line);border-radius:9px;padding:8px 10px;color:var(--txt);font:inherit;outline:none}
+#search:focus{border-color:var(--acc)}
+#list details{border-bottom:1px solid rgba(255,255,255,.04)}
+#list summary{list-style:none;display:flex;align-items:center;gap:9px;padding:9px 8px;cursor:pointer;font-weight:600;font-size:12.5px;border-radius:8px}
+#list summary::-webkit-details-marker{display:none}
+#list summary:hover{background:rgba(255,255,255,.04)}
+#list summary span:nth-child(2){flex:1}
+.cnt{color:var(--mut);font-weight:500;font-size:11px;background:rgba(255,255,255,.06);padding:1px 7px;border-radius:99px}
+#list ul{list-style:none;margin:0 0 6px;padding:0}
+.it{padding:5px 10px;border-radius:7px;cursor:pointer;font-size:12.5px;color:#c9d2e6;display:flex;align-items:center;gap:6px}
+.it:hover{background:rgba(91,140,255,.12);color:#fff}
+.it.sel{background:rgba(91,140,255,.28);color:#fff}
+.it.na{opacity:.38;cursor:default}.it em{font-size:10.5px;color:var(--mut);margin-left:auto;font-style:normal}
+.br{width:7px;height:7px;border-left:1px solid #4b5675;border-bottom:1px solid #4b5675;flex:none;margin-top:-5px}
+.empty{color:var(--mut);padding:14px}
+body[data-mode=game] .panel.right{display:none}
+</style>
+<aside class="panel right" id="rp">
+  <div class="phead"><h3 id="nstruct">Structures</h3><input id="search" placeholder="Rechercher une structure…" autocomplete="off"></div>
+  <div class="pbody" id="list"></div>
+</aside>
+
+<style>
+#sexbtn{position:fixed;left:12px;bottom:14px;z-index:16;display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:6px 16px 6px 6px;backdrop-filter:blur(10px);font-weight:600}
+#sexbtn .sw{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:#2a5bd8;color:#fff;transition:background .2s}
+#sexbtn.f .sw{background:#d0457f}#sexbtn .sw svg{width:20px;height:20px}
+#sexbtn small{display:block;color:var(--mut);font-weight:500;font-size:11px}
+#views{position:fixed;right:12px;bottom:14px;z-index:16;display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px;backdrop-filter:blur(10px)}
+#views button{border:0;background:none;color:var(--mut);padding:6px 11px;border-radius:999px;font-size:12.5px;font-weight:600}
+#views button:hover{background:rgba(255,255,255,.07);color:#fff}
+#tip{position:fixed;pointer-events:none;z-index:40;background:#0e1528;border:1px solid var(--line);padding:4px 9px;border-radius:7px;font-size:12.5px;font-weight:600}
+#toast{position:fixed;left:50%;top:76px;transform:translate(-50%,-10px);opacity:0;z-index:45;padding:8px 16px;border-radius:999px;background:#18223e;border:1px solid var(--line);font-weight:600;font-size:13px;transition:.2s;pointer-events:none}
+#toast.show{opacity:1;transform:translate(-50%,0)}#toast.good{background:#0f3a26;border-color:#1f8a52}#toast.bad{background:#46121f;border-color:#a83148}#toast.warn{background:#46300c;border-color:#a8731a}
+body[data-mode=game] #toast{top:156px}
+</style>
+<button id="sexbtn" title="Changer de corps"><span class="sw"></span><span><small>Modèle</small><span class="lbl">Corps masculin</span></span></button>
+<div id="views"><button data-v="face">Face</button><button data-v="dos">Dos</button><button data-v="gauche">Profil G</button><button data-v="droite">Profil D</button><button data-v="tete">Tête</button></div>
+<div id="tip" hidden></div><div id="toast"></div>
+
+<style>
+#card{position:fixed;left:50%;bottom:76px;transform:translateX(-50%);width:min(520px,calc(100vw - 720px));min-width:330px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;z-index:18;backdrop-filter:blur(10px)}
+#card h2{margin:2px 0 6px;font-size:19px}
+.crumbs{font-size:12px;color:var(--mut)}.crumbs a{cursor:pointer;color:#a9bdf0}.crumbs a:hover{text-decoration:underline}
+.meta{display:flex;align-items:center;gap:7px;color:#b8c2da;font-size:12.5px;flex-wrap:wrap}.sep{color:#56607a}
+.warn{font-size:12px;color:#ffcf8a;margin:8px 0 0}.warn a{color:#fff;text-decoration:underline;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chips button{border:1px solid var(--line);background:rgba(255,255,255,.04);border-radius:999px;padding:4px 10px;font-size:12px;color:#cdd6ee}
+.chips button:hover:not(:disabled){border-color:var(--acc);color:#fff}.chips button:disabled{opacity:.35;cursor:default}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:9px;padding:6px 13px;font-weight:600;font-size:12.5px}
+.acts button:hover{border-color:var(--acc)}.acts button.on{background:var(--acc);border-color:var(--acc)}
+.acts button:last-child{margin-left:auto;color:var(--mut)}
+</style>
+<div id="card" hidden></div>
+
+<style>
+#hud{position:fixed;top:64px;left:50%;transform:translateX(-50%);z-index:19;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);backdrop-filter:blur(10px);padding:12px 16px 0;min-width:560px;overflow:hidden}
+.hq{display:flex;align-items:center;gap:16px}
+.hq .ask{flex:1;min-width:0}.hq .ask small{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.8px}
+#gq{font-size:21px;font-weight:700;line-height:1.2;margin:2px 0}
+#gcat{display:flex;align-items:center;gap:6px;color:var(--mut);font-size:12px}
+.hs{display:flex;gap:16px;text-align:center}.hs b{display:block;font-size:20px;font-variant-numeric:tabular-nums}.hs span{font-size:10.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.6px}
+#gtries{display:flex;gap:4px;justify-content:center;margin-top:3px}#gtries i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.15)}#gtries i.x{background:var(--bad)}
+.hb{display:flex;flex-direction:column;gap:5px}.hb button{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:8px;padding:4px 10px;font-size:12px;font-weight:600}
+.hb button:hover{border-color:var(--acc)}
+.bar{height:3px;background:rgba(255,255,255,.06);margin:12px -16px 0}#gbar{height:100%;width:0;background:var(--acc);transition:width .3s}
+</style>
+<div id="hud" hidden>
+  <div class="hq">
+    <div class="ask"><small>Cliquez sur</small><div id="gq"></div><div id="gsexinfo"></div><div id="gcat"></div></div>
+    <div class="hs"><div><b id="gpct">— %</b><span>Réussite</span></div><div><b id="gtime">00:00</b><span>Temps</span></div><div><b id="gprog">0/0</b><span>Question</span><div id="gtries"></div></div></div>
+    <div class="hb"><button id="gskip">Passer</button><button id="gquit">Terminer</button></div>
+  </div>
+  <div class="bar"><div id="gbar"></div></div>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;z-index:30;display:grid;place-items:center;background:rgba(5,8,18,.55);backdrop-filter:blur(3px)}
+.modal[hidden]{display:none}
+.mbox{width:min(760px,calc(100vw - 32px));max-height:calc(100vh - 40px);overflow:auto;background:#111a31;border:1px solid var(--line);border-radius:18px;padding:22px 24px}
+.mbox h2{margin:0 0 4px;font-size:21px}.mbox>p{margin:0 0 16px;color:var(--mut)}
+.mbox h4{display:flex;align-items:center;gap:8px;margin:16px 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+.mbox h4 span{flex:1}.mbox h4 button{border:0;background:none;color:#a9bdf0;font-size:11.5px;text-transform:none;letter-spacing:0;padding:2px 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:4px 14px}.grid.r4{grid-template-columns:repeat(4,1fr)}
+.chk{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;cursor:pointer;font-size:12.5px;border:1px solid transparent}
+.chk:hover{background:rgba(255,255,255,.04)}.chk input{accent-color:var(--acc);width:15px;height:15px;margin:0}
+.grid.r4 .chk{border-color:var(--line);justify-content:center}
+#gcount{display:flex;gap:6px}#gcount button{border:1px solid var(--line);background:none;border-radius:9px;padding:6px 14px;font-weight:600}#gcount button.on{background:var(--acc);border-color:var(--acc)}
+.mfoot{display:flex;align-items:center;gap:10px;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
+#poolinfo{flex:1;color:var(--mut);font-size:12.5px}
+.btn{border:1px solid var(--line);background:rgba(255,255,255,.05);border-radius:10px;padding:9px 18px;font-weight:600}
+.btn.pri{background:var(--acc);border-color:var(--acc)}.btn:disabled{opacity:.4;cursor:default}
+.big{font-size:56px;font-weight:700;text-align:center;margin:6px 0}
+.stats{display:flex;justify-content:center;gap:34px;text-align:center}.stats b{display:block;font-size:20px}.stats span{color:var(--mut);font-size:12px}
+.mbox h3{font-size:14px;margin:20px 0 4px}.perfect{text-align:center;color:var(--good);font-weight:600}
+.help li{margin:6px 0;color:#c9d2e6}.help b{color:#fff}
+</style>
+<style>
+/* Lisibilité : illustrations, groupes par profondeur, préréglages */
+:root{--txt:#eef2fb;--mut:#9aa6c2}
+html,body{font-size:14.5px}
+.ico{--c:#9fb4e8;width:28px;height:28px;flex:none;border-radius:8px;display:grid;place-items:center;color:var(--c);background:color-mix(in srgb,var(--c) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 30%,transparent)}
+.ico svg{width:18px;height:18px;stroke-width:1.7}
+.ico.big{width:36px;height:36px;border-radius:10px}.ico.big svg{width:22px;height:22px}
+.panel{width:350px}.panel.right{width:350px}
+.sect{padding:8px 6px 12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.stitle{font-weight:700;font-size:14px;margin:2px 4px 10px}
+.presets{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.presets button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:10px 4px 9px;border-radius:11px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:12px;font-weight:600;color:#cdd6ee;text-align:center;line-height:1.15;transition:.15s}
+.presets button:hover{background:rgba(255,255,255,.07);color:#fff}
+.presets button.on{background:rgba(91,140,255,.2);border-color:var(--acc);color:#fff}
+.presets small{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;background:rgba(255,255,255,.1);font-size:9.5px;margin-right:4px;vertical-align:1px}
+.hint{margin:9px 4px 0;font-size:11.5px;color:var(--mut);line-height:1.4}
+.ghead{display:flex;align-items:center;gap:8px;margin:14px 6px 5px;font-size:11.5px;color:var(--mut);letter-spacing:.2px}
+.ghead b{color:#dbe3f6;font-size:12px;text-transform:uppercase;letter-spacing:.9px}
+.gnum{width:19px;height:19px;border-radius:50%;display:grid;place-items:center;flex:none;background:rgba(91,140,255,.16);color:#bcd0ff;font-weight:700;font-size:10.5px}
+.lrow{gap:10px;padding:5px 6px}.lname{font-size:13px;line-height:1.25}
+.lrow.all{margin-top:2px}
+#list summary{font-size:13px;gap:10px;padding:7px 8px}
+#list summary .chev{width:14px;height:14px;color:var(--mut);transition:transform .15s}
+#list details[open] summary .chev{transform:rotate(90deg)}
+#list details{border:0}#list ul{margin:2px 0 8px;border-left:1px solid rgba(255,255,255,.07);margin-left:21px}
+.it{font-size:13px;padding:5px 10px}.it.top .nm{font-weight:500;color:#e3e9f7}
+.cnt{margin-left:auto}
+#tip{display:flex;align-items:center;gap:9px;padding:6px 11px 6px 6px;border-radius:10px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+#tip b{display:block}#tip small{display:block;color:var(--mut);font-size:11px;font-weight:500}
+#card h2{font-size:21px}.meta{font-size:13px;gap:8px}.meta .ico{width:24px;height:24px}.meta .ico svg{width:15px;height:15px}
+.sub{margin:12px 0 -4px;font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.7px}
+.chips button{font-size:12.5px;padding:5px 11px}
+#gcat .ico{width:22px;height:22px}#gcat .ico svg{width:14px;height:14px}#gcat{gap:7px}
+#gcats{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 16px}
+#gcats .ghead{margin:8px 2px 4px}#gcats .chk{padding:4px 6px;gap:8px}#gcats .chk .ico{width:24px;height:24px}#gcats .chk .ico svg{width:15px;height:15px}
+@media (max-width:900px){#gcats{grid-template-columns:1fr 1fr}}
+</style>
+<style>
+/* Boutons d'ouverture/fermeture fixes et panneaux pleine hauteur */
+.panel{top:12px;bottom:76px;transition:transform .45s cubic-bezier(.65,0,.25,1.15),opacity .3s}
+.panel.left.closed{transform:translateX(calc(-100% - 24px));opacity:0}
+.panel.right.closed{transform:translateX(calc(100% + 24px));opacity:0}
+.phead{padding-top:19px;padding-bottom:15px}
+.left .phead h3{padding-left:46px}.right .phead h3{padding-right:46px}
+.tog{position:fixed;top:20px;z-index:25;width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#cfdaf5;
+  background:rgba(32,42,72,.92);border:1px solid rgba(140,170,255,.22);box-shadow:0 4px 16px rgba(0,0,0,.35);backdrop-filter:blur(10px);
+  transition:transform .35s cubic-bezier(.34,1.56,.64,1),background .25s,box-shadow .25s,color .25s;overflow:hidden}
+.tog.l{left:20px}.tog.r{right:20px}
+.tog svg{width:22px;height:22px;stroke-width:1.7;overflow:visible}
+.tog .bar{transition:width .45s cubic-bezier(.65,0,.25,1.15),x .45s cubic-bezier(.65,0,.25,1.15),opacity .3s}
+.tog .chev{transition:transform .45s cubic-bezier(.34,1.56,.64,1);transform-origin:14.25px 12px;transform-box:view-box}
+.tog.r svg{transform:scaleX(-1)}
+.tog:not(.open) .bar{width:1.6px;opacity:.6}
+.tog:not(.open) .chev{transform:rotate(180deg) translateX(-1px)}
+.tog:hover{transform:scale(1.08);background:rgba(91,140,255,.35);color:#fff;box-shadow:0 0 0 4px rgba(91,140,255,.14),0 6px 20px rgba(0,0,0,.4)}
+.tog:active{transform:scale(.92)}
+.tog::after{content:'';position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle,rgba(140,175,255,.55) 0,transparent 65%);opacity:0;transform:scale(.2)}
+.tog.pulse::after{animation:tpulse .55s ease-out}
+@keyframes tpulse{0%{opacity:.9;transform:scale(.2)}100%{opacity:0;transform:scale(1.8)}}
+.tog:not(.open){background:rgba(91,140,255,.85);color:#fff;border-color:rgba(160,190,255,.5)}
+body[data-mode=game] #foldR{display:none}
+@media (max-width:1220px){.panel,.panel.right{width:300px}}
+@media (max-width:1000px){.panel{top:64px}}
+</style>
+<style>
+/* Jeu : menu des catégories repliable, choix du corps, mode expert, verrou */
+#gcatbox{border:1px solid var(--line);border-radius:12px;margin:14px 0 4px;background:rgba(255,255,255,.02)}
+#gcatbox summary{list-style:none;display:flex;align-items:center;gap:10px;padding:11px 14px;cursor:pointer;font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+#gcatbox summary::-webkit-details-marker{display:none}
+#gcatbox .st{flex:1}#gcatsum{text-transform:none;letter-spacing:0;color:#cdd6ee;font-size:12.5px;font-weight:600}
+#gcatbox .chev{width:15px;height:15px;transition:transform .25s}#gcatbox[open] .chev{transform:rotate(90deg)}
+#gcatbox .gcbtns{display:flex;gap:6px;justify-content:flex-end;padding:0 12px}#gcatbox .gcbtns button{border:0;background:none;color:#a9bdf0;font-size:11.5px}
+#gcatbox #gcats{padding:0 12px 12px}
+#gsex{display:flex;gap:6px}#gsex button{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:none;border-radius:9px;padding:7px 14px;font-weight:600}
+#gsex button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sd{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}.sd.f{background:#ec6aa6}.sd.m{background:#4d97ec}
+.sd+.sd{margin-left:-4px}
+.expert{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:11px 13px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.expert input{position:absolute;opacity:0;pointer-events:none}
+.expert .sw{width:34px;height:20px;border-radius:999px;background:rgba(255,255,255,.14);position:relative;flex:none;margin-top:1px;transition:background .2s}
+.expert .sw::after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:transform .25s cubic-bezier(.34,1.56,.64,1)}
+.expert input:checked+.sw{background:#e0a640}.expert input:checked+.sw::after{transform:translateX(14px)}
+.expert b{display:block;font-size:13px}.expert small{display:block;color:var(--mut);font-size:12px;line-height:1.35;margin-top:2px}
+#gq{display:flex;align-items:center;gap:9px}
+#gq .sd{width:12px;height:12px;box-shadow:0 0 0 3px rgba(255,255,255,.06)}
+#gsexinfo{font-size:11.5px;color:var(--mut);margin:-1px 0 3px}#gsexinfo:empty{display:none}
+#tabs button{display:flex;align-items:center;gap:6px}
+#tabs .lock{width:0;height:14px;opacity:0;stroke-width:2;transition:width .25s,opacity .25s;overflow:visible}
+#tabs button.locked{color:rgba(160,170,195,.45);background:none}
+#tabs button.locked .lock{width:14px;opacity:1}
+#tabs button.locked.shake .lock{animation:lshake .55s ease}
+#tabs button.locked.shake .shackle{animation:lpull .55s ease}
+@keyframes lshake{0%,100%{transform:rotate(0)}20%{transform:rotate(-16deg)}40%{transform:rotate(13deg)}60%{transform:rotate(-8deg)}80%{transform:rotate(4deg)}}
+@keyframes lpull{0%,100%{transform:translateY(0)}30%{transform:translateY(-2.5px)}}
+#tabs .lock{transform-origin:50% 70%;transform-box:fill-box}
+#sexbtn.blocked{opacity:.55}
+#glevel{display:flex;gap:6px}#glevel button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:none;border-radius:9px;padding:7px 14px;font-weight:600}
+#glevel button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.lv{width:14px;height:10px;display:inline-block;background:linear-gradient(90deg,currentColor 0 3px,transparent 3px 5px,rgba(255,255,255,.25) 5px 8px,transparent 8px 10px,rgba(255,255,255,.25) 10px 13px);border-radius:1px}
+.lv.l1{background:linear-gradient(90deg,#5fd38a 0 3px,transparent 3px 5px,rgba(255,255,255,.22) 5px 8px,transparent 8px 10px,rgba(255,255,255,.22) 10px 13px,transparent 13px)}
+.lv.l2{background:linear-gradient(90deg,#f2c14e 0 3px,transparent 3px 5px,#f2c14e 5px 8px,transparent 8px 10px,rgba(255,255,255,.22) 10px 13px,transparent 13px)}
+.lv.l3{background:linear-gradient(90deg,#ef5d5d 0 3px,transparent 3px 5px,#ef5d5d 5px 8px,transparent 8px 10px,#ef5d5d 10px 13px,transparent 13px)}
+#glvdesc{margin:8px 2px 0;font-size:12px;color:var(--mut)}
+#gskip.next{background:#f0a020;color:#1b1203;border-color:#f0a020;animation:nxt 1.4s ease-in-out infinite}
+@keyframes nxt{50%{box-shadow:0 0 0 5px rgba(240,160,32,.25)}}
+#gsex button.on .sd{box-shadow:0 0 0 2px rgba(255,255,255,.9)}
+</style>
+<div class="modal" id="setup" hidden><div class="mbox">
+  <h2>Nouvelle partie</h2>
+  <details id="gcatbox"><summary><span class="st">Catégories interrogées</span><span id="gcatsum"></span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary>
+    <div class="gcbtns"><button data-all="1" data-grp="c">Tout cocher</button><button data-all="0" data-grp="c">Tout décocher</button></div>
+    <div id="gcats"></div>
+  </details>
+  <h4><span>Corps interrogé</span></h4>
+  <div id="gsex"><button data-sex="F"><i class="sd f"></i>Féminin</button><button data-sex="M"><i class="sd m"></i>Masculin</button><button data-sex="B"><i class="sd f"></i><i class="sd m"></i>Les deux</button></div>
+  <h4><span>Difficulté</span></h4>
+  <div id="glevel"><button data-lv="facile"><i class="lv l1"></i>Facile</button><button data-lv="inter"><i class="lv l2"></i>Intermédiaire</button><button data-lv="expert"><i class="lv l3"></i>Expert</button></div>
+  <p id="glvdesc"></p>
+  <h4><span>Parties du corps interrogées</span><button data-all="1" data-grp="r">Tout cocher</button><button data-all="0" data-grp="r">Tout décocher</button></h4>
+  <div class="grid r4" id="gregs"></div>
+  <h4><span>Nombre de questions</span></h4>
+  <div id="gcount"><button data-n="10">10</button><button data-n="20">20</button><button data-n="50">50</button><button data-n="all">Toutes</button></div>
+  <div class="mfoot"><span id="poolinfo"></span><button class="btn" id="cancelsetup">Annuler</button><button class="btn pri" id="go">Lancer la partie</button></div>
+</div></div>
+<div class="modal" id="end" hidden><div class="mbox"><h2>Partie terminée</h2><div id="endbody"></div>
+  <div class="mfoot"><span style="flex:1"></span><button class="btn" id="torev">Retour à la révision</button><button class="btn pri" id="again">Rejouer</button></div></div></div>
+<div class="modal" id="help" hidden><div class="mbox help"><h2>Mode d'emploi</h2>
+  <ul>
+    <li><b>Tourner</b> : glisser avec le clic gauche · <b>Déplacer</b> : clic droit ou deux doigts · <b>Zoom</b> : molette ou pincement.</li>
+    <li><b>Structures profondes</b> : recliquez au même endroit pour traverser les couches une à une (ex. lobe frontal → thalamus). Les calques transparents se laissent aussi traverser.</li>
+    <li><b>Calques (à gauche)</b> : pour chaque catégorie, Visible / Transparent / Effacé.</li>
+    <li><b>Révision</b> : cliquez une structure sur le modèle ou dans la liste de droite ; « Isoler » estompe tout le reste.</li>
+    <li><b>Jeu</b> : choisissez catégories et parties du corps, puis retrouvez chaque structure. Le pourcentage compte les bonnes réponses du premier coup.</li>
+    <li><b>Modèles 3D</b> : formes anatomiques réelles issues de <a href="https://www.z-anatomy.com" target="_blank" rel="noopener">Z-Anatomy</a> (d'après <a href="https://lifesciencedb.jp/bp3d/" target="_blank" rel="noopener">BodyParts3D</a>, © The Database Center for Life Science, licence CC BY-SA 2.1 Japon), allégées pour le navigateur. Le modèle source est masculin : les organes féminins, le galbe et quelques structures très fines (couches de la peau, tissus, rectum, cordes vocales…) sont modélisés à part, à leur position anatomique.</li>
+  </ul>
+  <div class="mfoot"><span style="flex:1"></span><button class="btn pri" data-close>Compris</button></div></div></div>
+
+<canvas id="c"></canvas>
+<div id="loading"><div class="ld"><span>Chargement des modèles anatomiques…</span><b><i></i></b></div></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.7.6/build/index.module.js"}}</script>
+<script>
+// ===== Base anatomique : éléments, catégories, régions, géométries (mètres, corps de 1,75 m) =====
+// Repère : x+ = gauche du sujet, y+ = haut, z+ = avant. m:1 = symétrique (copie miroir).
+const PI = Math.PI, TAU = 2 * Math.PI;
+const CATS = [
+  null,
+  { n: 'Système nerveux central et périphérique', col: '#f2cf5b' },
+  { n: 'Organes des sens', col: '#f08bc0' },
+  { n: 'Système endocrinien', col: '#b07ce8' },
+  { n: 'Système squelettique et articulaire', col: '#ebe3cf' },
+  { n: 'Système musculaire', col: '#c2463f' },
+  { n: 'Appareil cardiovasculaire', col: '#d8333a' },
+  { n: 'Système lymphatique et immunitaire', col: '#6fcf64' },
+  { n: 'Appareil respiratoire', col: '#f4a3ab' },
+  { n: 'Appareil digestif', col: '#e0a060' },
+  { n: 'Système urinaire', col: '#e6c84a' },
+  { n: 'Système reproducteur féminin', col: '#e36fa8' },
+  { n: 'Système reproducteur masculin', col: '#5aa6dc' },
+  { n: 'Système tégumentaire', col: '#e9b893' },
+  { n: 'Repères anatomiques externes et topographiques', col: '#ffc46b' },
+  { n: 'Tissus fondamentaux', col: '#3fd1c6' },
+];
+const REGIONS = { T: 'Tête et cou', R: 'Tronc', S: 'Membres supérieurs', I: 'Membres inférieurs' };
+const ART = '#d8333a', VEI = '#3563d6', NER = '#f2cf5b', LYM = '#6fcf64', CART = '#bfe3e8', LIG = '#d9d2b0', DARK = '#2a1a14', HAIR = '#4a3223';
+
+const EL = []; let cur = null;
+function E(n, cat, reg, o = {}) { cur = { n, cat, reg, p: o.p || null, sex: o.sex || null, col: o.col || null, sheet: o.sheet || 0, shapes: [] }; EL.push(cur); return cur; }
+const add = (s) => { cur.shapes.push(s); };
+const e = (p, s, o = {}) => add({ t: 'e', p, s, ...o });
+const sp = (p, s, o = {}) => add({ t: 's', p, s, ...o });
+const c = (a, b, r, o = {}) => add({ t: 'c', a, b, r, ...o });
+const f = (a, b, w, d, o = {}) => add({ t: 'f', a, b, w, d: d || w, ...o });
+const t = (pts, r, o = {}) => add({ t: 't', pts, r, ...o });
+const to = (p, R, r, o = {}) => add({ t: 'o', p, R, r, ...o });
+const bx = (p, s, o = {}) => add({ t: 'b', p, s, ...o });
+const cy = (p, r, h, o = {}) => add({ t: 'cy', p, r, h, ...o });
+const k = (p, r, h, o = {}) => add({ t: 'k', p, r, h, ...o });
+const ic = (p, r, o = {}) => add({ t: 'ic', p, r, ...o });
+const rb = (A, B, o = {}) => add({ t: 'rb', A, B, ...o });
+const M = { m: 1 };
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let x = Math.imul(seed ^ seed >>> 15, 1 | seed); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296; }; }
+// Courbure rachidienne : z du corps vertébral selon y
+function zb(y) {
+  const K = [[0.83, -0.055], [0.88, -0.07], [0.95, -0.045], [1.0, -0.028], [1.13, -0.048], [1.2, -0.058], [1.35, -0.055], [1.45, -0.032], [1.58, -0.02]];
+  if (y <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (y <= K[i][0]) { const [y0, z0] = K[i - 1], [y1, z1] = K[i]; return z0 + (z1 - z0) * (y - y0) / (y1 - y0); } return K[K.length - 1][1];
+}
+// Surfaces de référence (pour les patchs : muscles plats, repères)
+const HEAD = { p: [0, 1.638, 0.005], s: [0.084, 0.122, 0.108] };
+const CRAN = { p: [0, 1.655, -0.006], s: [0.077, 0.094, 0.103] };
+const CHEST = { p: [0, 1.27, 0.0], s: [0.15, 0.2, 0.105] };
+const ABD = { p: [0, 1.03, 0.005], s: [0.135, 0.2, 0.1] };
+const sc = (S, k) => S.s.map(v => v * k);
+const F = PI / 2; // avant (phi)
+
+// ================= TÊTE ET COU — SYSTÈME NERVEUX =================
+E('Cerveau', 1, 'T');
+E('Hémisphère cérébral droit', 1, 'T', { p: 'Cerveau' });
+E('Hémisphère cérébral gauche', 1, 'T', { p: 'Cerveau' });
+E('Corps calleux', 1, 'T', { p: 'Cerveau', col: '#f7efd0' }); e([0, 1.672, -0.008], [0.007, 0.009, 0.042]);
+function lobe(p, s, rot) { const K = 0.9; p = [p[0] * K, 1.665 + (p[1] - 1.665) * K, -0.012 + (p[2] + 0.012) * K]; s = s.map(v => v * K); e(p, s, { rot, tags: ['Hémisphère cérébral gauche'] }); e([-p[0], p[1], p[2]], s, { rot: rot ? [rot[0], -rot[1], -rot[2]] : null, tags: ['Hémisphère cérébral droit'] }); }
+E('Lobe frontal', 1, 'T', { p: 'Cerveau', col: '#f2c84b' }); lobe([0.032, 1.678, 0.035], [0.031, 0.047, 0.05]);
+E('Lobe pariétal', 1, 'T', { p: 'Cerveau', col: '#f5db7c' }); lobe([0.032, 1.698, -0.035], [0.031, 0.036, 0.04]);
+E('Lobe temporal', 1, 'T', { p: 'Cerveau', col: '#e3b53c' }); lobe([0.05, 1.635, 0.005], [0.019, 0.023, 0.046]);
+E('Lobe occipital', 1, 'T', { p: 'Cerveau', col: '#f8e49c' }); lobe([0.029, 1.66, -0.08], [0.028, 0.034, 0.026]);
+E('Thalamus', 1, 'T', { p: 'Cerveau', col: '#e9a63a' }); e([0.011, 1.655, -0.012], [0.01, 0.01, 0.016], M);
+E('Hypothalamus', 1, 'T', { p: 'Cerveau', col: '#d98f2e' }); e([0, 1.638, 0.004], [0.009, 0.007, 0.009]);
+E('Hypophyse', 3, 'T'); e([0, 1.624, 0.014], [0.005, 0.004, 0.005]); c([0, 1.63, 0.01], [0, 1.637, 0.006], 0.0015);
+E('Épiphyse', 3, 'T'); e([0, 1.656, -0.033], [0.0035, 0.0035, 0.005]);
+E('Cervelet', 1, 'T', { col: '#e8b84f' }); e([0, 1.603, -0.062], [0.05, 0.026, 0.031]);
+E('Tronc cérébral', 1, 'T');
+E('Mésencéphale', 1, 'T', { p: 'Tronc cérébral', col: '#e5c060' }); e([0, 1.636, -0.016], [0.012, 0.009, 0.012]);
+E('Pont', 1, 'T', { p: 'Tronc cérébral', col: '#d8ad48' }); e([0, 1.614, -0.012], [0.015, 0.012, 0.014]);
+E('Bulbe rachidien', 1, 'T', { p: 'Tronc cérébral', col: '#e9c86a' }); c([0, 1.6, -0.018], [0, 1.576, -0.024], 0.0085);
+E('Méninges', 1, 'T', { sheet: 1 });
+const BR = { p: [0, 1.665, -0.012], s: [0.062, 0.06, 0.088] };
+E('Dure-mère', 1, 'T', { p: 'Méninges', col: '#c9c4b8', sheet: 1 }); sp(BR.p, sc(BR, 1.1), { phi: [0.95 * PI, 0.85 * PI], th: [0, 1.9] });
+E('Arachnoïde', 1, 'T', { p: 'Méninges', col: '#e6e1f0', sheet: 1 }); sp(BR.p, sc(BR, 1.07), { phi: [0.8 * PI, 1.05 * PI], th: [0, 2.0] });
+E('Pie-mère', 1, 'T', { p: 'Méninges', col: '#f19a8c', sheet: 1 }); sp(BR.p, sc(BR, 1.04), { phi: [0.65 * PI, 1.25 * PI], th: [0, 2.1] });
+E('Nerfs crâniens', 1, 'T');
+E('Nerf olfactif', 1, 'T', { p: 'Nerfs crâniens', col: NER }); e([0.006, 1.626, 0.062], [0.003, 0.002, 0.008], M); t([[0.006, 1.626, 0.055], [0.007, 1.628, 0.035], [0.009, 1.632, 0.02]], 0.0013, M);
+E('Nerf optique', 1, 'T', { p: 'Nerfs crâniens', col: NER }); t([[0.032, 1.61, 0.062], [0.022, 1.616, 0.045], [0.008, 1.624, 0.025]], 0.0018, M);
+E('Nerf trijumeau', 1, 'T', { p: 'Nerfs crâniens', col: NER }); t([[0.012, 1.613, -0.008], [0.028, 1.612, 0.0], [0.035, 1.61, 0.015]], 0.0022, M);
+t([[0.035, 1.61, 0.015], [0.04, 1.625, 0.05], [0.032, 1.638, 0.085]], 0.0012, M); t([[0.035, 1.61, 0.015], [0.042, 1.598, 0.05], [0.03, 1.592, 0.09]], 0.0012, M); t([[0.035, 1.61, 0.015], [0.045, 1.575, 0.03], [0.03, 1.535, 0.075]], 0.0012, M);
+E('Nerf facial', 1, 'T', { p: 'Nerfs crâniens', col: NER }); t([[0.012, 1.606, -0.012], [0.04, 1.606, -0.01], [0.058, 1.58, 0.0], [0.06, 1.57, 0.02]], 0.0014, M);
+for (const q of [[0.05, 1.63, 0.07], [0.055, 1.6, 0.075], [0.048, 1.565, 0.08], [0.04, 1.535, 0.07], [0.035, 1.51, 0.05]]) t([[0.06, 1.57, 0.02], [(0.06 + q[0]) / 2 + 0.005, (1.57 + q[1]) / 2, (0.02 + q[2]) / 2], q], 0.0009, M);
+E('Nerf vestibulocochléaire', 1, 'T', { p: 'Nerfs crâniens', col: NER }); t([[0.012, 1.609, -0.015], [0.03, 1.609, -0.01], [0.045, 1.608, -0.003]], 0.0016, M);
+E('Nerf vague', 1, 'TR', { p: 'Nerfs crâniens', col: NER }); t([[0.01, 1.59, -0.022], [0.03, 1.57, -0.008], [0.03, 1.5, 0.012], [0.028, 1.43, 0.015], [0.02, 1.34, -0.028], [0.012, 1.22, -0.03], [0.012, 1.17, -0.022], [0.035, 1.13, 0.02]], 0.0016, M);
+E('Moelle épinière', 1, 'TR', { col: '#f5e3a0' });
+{ const P = []; for (let y = 1.578; y >= 1.1; y -= 0.02) P.push([0, y, zb(y) - 0.026]); t(P, 0.0055); }
+E('Queue de cheval', 1, 'R', { col: NER });
+for (let i = 0; i < 8; i++) { const x = (i - 3.5) * 0.0028; const P = []; for (let y = 1.1; y >= 0.9; y -= 0.025) P.push([x * (1 + (1.1 - y) * 6), y, zb(y) - 0.026]); t(P, 0.0011); }
+
+// ================= CRÂNE ET FACE (squelette) =================
+E('Crâne', 4, 'T');
+E('Os frontal', 4, 'T', { p: 'Crâne' }); sp(CRAN.p, CRAN.s, { phi: [0.2 * PI, 0.6 * PI], th: [0, 1.55] });
+E('Os pariétal', 4, 'T', { p: 'Crâne', col: '#e4dac0' }); sp(CRAN.p, CRAN.s, { phi: [0.8 * PI, 0.7 * PI], th: [0, 1.25], m: 1 });
+E('Os temporal', 4, 'T', { p: 'Crâne', col: '#d9cfb3' }); sp(CRAN.p, CRAN.s, { phi: [0.8 * PI, 0.45 * PI], th: [1.25, 0.8], m: 1 }); e([0.062, 1.588, -0.02], [0.008, 0.012, 0.008], M);
+E('Os occipital', 4, 'T', { p: 'Crâne', col: '#e2d8be' }); sp(CRAN.p, CRAN.s, { phi: [1.25 * PI, 0.5 * PI], th: [1.25, 1.1] });
+E('Os sphénoïde', 4, 'T', { p: 'Crâne', col: '#cfc2a0' }); sp(CRAN.p, CRAN.s, { phi: [0.73 * PI, 0.07 * PI], th: [1.4, 0.6], m: 1 }); e([0, 1.615, 0.012], [0.02, 0.008, 0.012]);
+E('Os ethmoïde', 4, 'T', { p: 'Crâne', col: '#d4c8a8' }); e([0, 1.612, 0.062], [0.011, 0.012, 0.016]);
+E('Os nasal', 4, 'T', { p: 'Crâne' }); e([0.004, 1.613, 0.098], [0.004, 0.009, 0.002], { rot: [-0.35, 0, -0.25], m: 1 });
+E('Os zygomatique', 4, 'T', { p: 'Crâne', col: '#e4dac0' }); e([0.05, 1.594, 0.072], [0.012, 0.012, 0.007], { rot: [0, 0.6, 0], m: 1 }); c([0.056, 1.594, 0.06], [0.066, 1.592, 0.01], 0.003, M);
+E('Os lacrymal', 4, 'T', { p: 'Crâne', col: '#cbbd98' }); e([0.019, 1.607, 0.082], [0.002, 0.005, 0.004], M);
+E('Vomer', 4, 'T', { p: 'Crâne', col: '#d4c8a8' }); bx([0, 1.58, 0.065], [0.0015, 0.014, 0.03]);
+E('Maxillaire', 4, 'T', { p: 'Crâne' }); e([0.015, 1.568, 0.074], [0.016, 0.017, 0.02], M);
+E('Mandibule', 4, 'T', { p: 'Crâne', col: '#e8dfc6' });
+{ const P = []; for (let i = -8; i <= 8; i++) { const a = i / 8 * 1.55; P.push([0.034 * Math.sin(a), 1.522 + Math.abs(i) * 0.0008, 0.035 + 0.052 * Math.cos(a)]); } t(P, 0.006); c([0.034, 1.53, -0.008], [0.05, 1.58, -0.005], 0.006, M); }
+E('Os hyoïde', 4, 'T', { col: '#e8dfc6' }); to([0, 1.505, 0.035], 0.014, 0.0025, { arc: 1.1 * PI, rot: [PI / 2, 0, -0.05 * PI] });
+E('Articulation temporo-mandibulaire', 4, 'T', { col: CART }); e([0.052, 1.586, -0.005], [0.006, 0.005, 0.007], M);
+E('Sinus frontaux', 8, 'T', { col: '#9fd6f2' }); e([0.011, 1.665, 0.083], [0.009, 0.01, 0.006], M);
+E('Sinus maxillaires', 8, 'T', { col: '#9fd6f2' }); e([0.027, 1.585, 0.068], [0.011, 0.012, 0.012], M);
+
+// ================= MUSCLES DE LA FACE =================
+E('Muscle frontal', 5, 'T'); sp(HEAD.p, sc(HEAD, 0.975), { phi: [F, 0.6], th: [0.5, 0.62], m: 1 });
+E("Muscle orbiculaire de l'œil", 5, 'T', { col: '#c95a4a' }); to([0.032, 1.611, 0.088], 0.016, 0.0035, { m: 1, sy: 0.85 });
+E('Muscle grand zygomatique', 5, 'T'); f([0.058, 1.588, 0.075], [0.024, 1.548, 0.095], 0.004, 0.003, M);
+E('Muscle petit zygomatique', 5, 'T', { col: '#b8443d' }); f([0.044, 1.596, 0.09], [0.019, 1.562, 0.1], 0.003, 0.002, M);
+E('Muscle buccinateur', 5, 'T', { col: '#aa3e38' }); e([0.038, 1.545, 0.068], [0.005, 0.011, 0.017], { rot: [0, 0.5, 0], m: 1 });
+E('Muscle orbiculaire de la bouche', 5, 'T', { col: '#c95a4a' }); to([0, 1.545, 0.095], 0.017, 0.004, { sy: 0.55 });
+E('Muscle masséter', 5, 'T'); f([0.056, 1.586, 0.04], [0.052, 1.518, 0.028], 0.011, 0.008, M);
+E('Muscle temporal', 5, 'T', { col: '#b4433c' }); sp(CRAN.p, sc(CRAN, 1.06), { phi: [0.75 * PI, 0.32 * PI], th: [0.95, 0.65], m: 1 });
+E('Muscle ptérygoïdien médial', 5, 'T', { col: '#a33a35' }); f([0.02, 1.58, 0.032], [0.042, 1.53, 0.016], 0.005, 0.004, M);
+E('Muscle ptérygoïdien latéral', 5, 'T', { col: '#b14a40' }); f([0.02, 1.586, 0.036], [0.048, 1.586, 0.0], 0.0045, 0.004, M);
+
+// ================= TÉGUMENTS ET REPÈRES DE LA TÊTE =================
+E('Cuir chevelu', 13, 'T', { col: '#e1a58a' }); sp(HEAD.p, sc(HEAD, 1.01), { th: [0, 0.95] }); sp(HEAD.p, sc(HEAD, 1.01), { phi: [1.1 * PI, 0.8 * PI], th: [0.95, 0.95] });
+E('Cheveux', 13, 'T', { col: HAIR }); sp(HEAD.p, sc(HEAD, 1.06), { th: [0, 0.9] }); sp(HEAD.p, sc(HEAD, 1.06), { phi: [1.05 * PI, 0.9 * PI], th: [0.9, 1.05] });
+sp([0, 1.56, -0.035], [0.085, 0.11, 0.07], { phi: [1.0 * PI, PI], th: [0.4, 1.6], sex: 'F' });
+E('Front', 14, 'T'); sp(HEAD.p, sc(HEAD, 1.012), { phi: [F - 0.6, 1.2], th: [0.55, 0.55] });
+E('Tempes', 14, 'T'); sp(HEAD.p, sc(HEAD, 1.012), { phi: [0.68 * PI, 0.17 * PI], th: [0.85, 0.5], m: 1 });
+E('Sourcils', 13, 'T', { col: HAIR }); f([0.014, 1.635, 0.1], [0.05, 1.638, 0.083], 0.0028, 0.002, M);
+E('Cils', 13, 'T', { col: '#1c120c' }); to([0.032, 1.611, 0.09], 0.011, 0.0011, { arc: 0.8 * PI, rot: [0, 0, 0.1 * PI], m: 1 });
+E('Paupières', 2, 'T', { col: '#e5a98e' }); sp([0.032, 1.611, 0.078], [0.0135, 0.0135, 0.0135], { phi: [0, PI], th: [0, 1.15], m: 1 }); sp([0.032, 1.611, 0.078], [0.0135, 0.0135, 0.0135], { phi: [0, PI], th: [2.2, 0.94], m: 1 });
+E('Glandes lacrymales', 2, 'T', { col: '#f6b8d6' }); e([0.045, 1.623, 0.073], [0.006, 0.003, 0.004], M);
+E('Œil', 2, 'T');
+const EYE = [0.032, 1.611, 0.075];
+E('Sclère', 2, 'T', { p: 'Œil', col: '#f6f4ee' }); sp(EYE, [0.012, 0.012, 0.012], { ax: 'z', th: [0.5, PI - 0.5], phi: [0.25 * PI, 1.6 * PI], m: 1 });
+E('Cornée', 2, 'T', { p: 'Œil', col: '#cfeaff', sheet: 1 }); sp([EYE[0], EYE[1], EYE[2] + 0.004], [0.0085, 0.0085, 0.0085], { ax: 'z', th: [0, 0.95], m: 1 });
+E('Choroïde', 2, 'T', { p: 'Œil', col: '#7a3b2e' }); sp(EYE, [0.0114, 0.0114, 0.0114], { ax: 'z', th: [0.6, PI - 0.6], phi: [0.15 * PI, 1.8 * PI], m: 1 });
+E('Iris', 2, 'T', { p: 'Œil', col: '#4a7fb0' }); to([EYE[0], EYE[1], EYE[2] + 0.0098], 0.004, 0.0016, { sz: 0.3, m: 1 });
+E('Pupille', 2, 'T', { p: 'Œil', col: '#050505' }); cy([EYE[0], EYE[1], EYE[2] + 0.0099], 0.0024, 0.0004, { rot: [PI / 2, 0, 0], closed: 1, m: 1 });
+E('Cristallin', 2, 'T', { p: 'Œil', col: '#f3f0c8' }); e([EYE[0], EYE[1], EYE[2] + 0.0075], [0.0045, 0.0045, 0.0022], M);
+E('Corps vitré', 2, 'T', { p: 'Œil', col: '#d8eef6', sheet: 1 }); e([EYE[0], EYE[1], EYE[2] - 0.001], [0.0102, 0.0102, 0.0098], M);
+E('Rétine', 2, 'T', { p: 'Œil', col: '#e86f6f' }); sp(EYE, [0.0108, 0.0108, 0.0108], { ax: 'z', th: [0.75, PI - 0.75], phi: [0.0, TAU], m: 1 });
+E("Pavillon de l'oreille", 2, 'T', { col: '#eab599' }); e([0.083, 1.615, -0.008], [0.006, 0.03, 0.017], { rot: [0, 0, 0.12], m: 1 }); to([0.086, 1.618, -0.008], 0.014, 0.0025, { rot: [0, PI / 2, 0], sy: 1.6, m: 1 });
+E('Conduit auditif externe', 2, 'T', { col: '#d98aa0' }); c([0.082, 1.608, -0.004], [0.063, 1.608, -0.004], 0.0032, M);
+E('Tympan', 2, 'T', { col: '#f0d4dc' }); cy([0.062, 1.608, -0.004], 0.0042, 0.0004, { rot: [0, 0, PI / 2], closed: 1, m: 1 });
+E('Marteau', 2, 'T', { col: '#f2ead2' }); c([0.0595, 1.611, -0.004], [0.0595, 1.605, -0.003], 0.0009, M);
+E('Enclume', 2, 'T', { col: '#e9dcb8' }); c([0.0575, 1.611, -0.005], [0.0565, 1.606, -0.006], 0.0009, M);
+E('Étrier', 2, 'T', { col: '#dccb9e' }); to([0.0548, 1.606, -0.005], 0.0013, 0.0004, { rot: [0, PI / 2, 0], m: 1 });
+E("Trompe d'Eustache", 2, 'T', { col: '#e999b8' }); t([[0.054, 1.603, 0.0], [0.04, 1.598, 0.012], [0.025, 1.592, 0.025], [0.012, 1.588, 0.032]], 0.0018, M);
+E('Cochlée', 2, 'T', { col: '#f3a7c9' });
+{ const P = []; for (let i = 0; i <= 36; i++) { const a = i / 36 * 2.6 * TAU, r = 0.0045 * (1 - i / 44); P.push([0.047 + i * 0.00006, 1.603 + r * Math.sin(a), 0.004 + r * Math.cos(a)]); } t(P, 0.0011, M); }
+E('Vestibule', 2, 'T', { col: '#e590b6' }); e([0.0495, 1.609, -0.006], [0.0028, 0.0028, 0.0035], M);
+E('Canaux semi-circulaires', 2, 'T', { col: '#f0b4d0' }); to([0.05, 1.614, -0.009], 0.0035, 0.0006, { m: 1 }); to([0.051, 1.613, -0.011], 0.0035, 0.0006, { rot: [0, PI / 2, 0], m: 1 }); to([0.05, 1.611, -0.012], 0.0035, 0.0006, { rot: [PI / 2, 0, 0], m: 1 });
+E('Nez', 8, 'T', { col: '#e8b08f' }); e([0, 1.585, 0.112], [0.011, 0.024, 0.013], { rot: [-0.25, 0, 0] });
+E('Narines', 8, 'T', { col: '#5a2e22' }); e([0.0055, 1.565, 0.115], [0.0035, 0.0018, 0.004], M);
+E('Fosses nasales', 8, 'T', { col: '#f7b9bf', sheet: 1 }); e([0.008, 1.588, 0.07], [0.006, 0.018, 0.032], M);
+E('Cloison nasale', 8, 'T', { col: '#bfe3e8' }); bx([0, 1.59, 0.08], [0.0012, 0.017, 0.03]);
+E('Cornets nasaux', 8, 'T', { col: '#ef8f9a' }); for (const y of [1.602, 1.59, 1.578]) f([0.011, y, 0.04], [0.011, y - 0.002, 0.09], 0.0022, 0.0035, M);
+E('Joues', 14, 'T'); sp(HEAD.p, sc(HEAD, 1.012), { phi: [0.58 * PI, 0.2 * PI], th: [1.6, 0.45], m: 1 });
+E('Menton', 14, 'T'); e([0, 1.517, 0.088], [0.017, 0.011, 0.01]);
+E('Lèvres', 9, 'T', { col: '#d0636a' }); e([0, 1.551, 0.1], [0.021, 0.0045, 0.0065]); e([0, 1.539, 0.099], [0.019, 0.005, 0.0065]);
+E('Cavité buccale', 9, 'T', { col: '#e58a8a', sheet: 1 }); e([0, 1.545, 0.058], [0.026, 0.013, 0.036]);
+const ARCH = (i, y) => { const a = [0.12, 0.33, 0.55, 0.78, 0.98, 1.18, 1.36, 1.52][i]; return [0.025 * Math.sin(a) * (1 + i * 0.02), y, 0.04 + 0.047 * Math.cos(a)]; };
+E('Gencives', 9, 'T', { col: '#e48c95' });
+{ const U = [], L = []; for (let i = 7; i >= 0; i--) { U.push([-ARCH(i, 0)[0], 1.556, ARCH(i, 0)[2]]); L.push([-ARCH(i, 0)[0], 1.528, ARCH(i, 0)[2]]); } for (let i = 0; i < 8; i++) { U.push([ARCH(i, 0)[0], 1.556, ARCH(i, 0)[2]]); L.push([ARCH(i, 0)[0], 1.528, ARCH(i, 0)[2]]); } t(U, 0.0035); t(L, 0.0035); }
+E('Dents', 9, 'T');
+function tooth(name, idx, sz) { E(name, 9, 'T', { p: 'Dents', col: '#fbf8ee' }); for (const i of idx) { const u = ARCH(i, 1.548), l = ARCH(i, 1.535); e(u, sz, M); e(l, sz, M); } }
+tooth('Incisives', [0, 1], [0.0034, 0.005, 0.0018]); tooth('Canines', [2], [0.0034, 0.0058, 0.003]); tooth('Prémolaires', [3, 4], [0.0035, 0.0045, 0.0038]); tooth('Molaires', [5, 6, 7], [0.0048, 0.0042, 0.0048]);
+E('Langue', 9, 'T', { col: '#d9666f' }); e([0, 1.542, 0.052], [0.019, 0.009, 0.033]);
+E('Frein de la langue', 9, 'T', { col: '#e9858d' }); bx([0, 1.533, 0.072], [0.0008, 0.006, 0.006], { rot: [0.5, 0, 0] });
+E('Glandes parotides', 9, 'T', { col: '#f0c58a' }); e([0.06, 1.575, 0.025], [0.008, 0.02, 0.015], M);
+E('Glandes submandibulaires', 9, 'T', { col: '#ebb874' }); e([0.033, 1.515, 0.04], [0.009, 0.008, 0.011], M);
+E('Glandes sublinguales', 9, 'T', { col: '#f5cf98' }); e([0.014, 1.53, 0.066], [0.004, 0.004, 0.011], M);
+E('Palais dur', 9, 'T', { col: '#f2d3c4' }); e([0, 1.559, 0.062], [0.021, 0.0028, 0.026]);
+E('Palais mou', 9, 'T', { col: '#ea9fa0' }); e([0, 1.556, 0.03], [0.017, 0.0025, 0.012], { rot: [0.35, 0, 0] });
+E('Luette', 9, 'T', { col: '#e57e86' }); f([0, 1.553, 0.02], [0, 1.54, 0.017], 0.0022, 0.0022);
+E('Amygdales palatines', 7, 'T'); e([0.017, 1.545, 0.024], [0.004, 0.007, 0.005], M);
+E('Amygdales pharyngiennes', 7, 'T'); e([0, 1.597, 0.022], [0.009, 0.004, 0.006]);
+E('Pharynx', 9, 'T');
+E('Nasopharynx', 9, 'T', { p: 'Pharynx', col: '#e8a690' }); c([0, 1.598, 0.018], [0, 1.57, 0.014], 0.012);
+E('Oropharynx', 9, 'T', { p: 'Pharynx', col: '#df9a7a' }); c([0, 1.57, 0.014], [0, 1.52, 0.01], 0.012);
+E('Laryngopharynx', 9, 'T', { p: 'Pharynx', col: '#d48d6c' }); c([0, 1.52, 0.01], [0, 1.465, 0.002], [0.011, 0.008]);
+E('Larynx', 8, 'T');
+E('Épiglotte', 8, 'T', { p: 'Larynx', col: '#cfe9d0' }); e([0, 1.522, 0.03], [0.008, 0.012, 0.002], { rot: [0.4, 0, 0] });
+E('Cartilage thyroïde', 8, 'T', { p: 'Larynx', col: CART }); cy([0, 1.495, 0.032], 0.017, 0.026, { ts: -1.1, tl: 2.2 }); e([0, 1.506, 0.05], [0.004, 0.005, 0.004]);
+E('Cartilage cricoïde', 8, 'T', { p: 'Larynx', col: '#a8d6dd' }); to([0, 1.474, 0.03], 0.0115, 0.003, { rot: [PI / 2, 0, 0] });
+E('Cordes vocales', 8, 'T', { p: 'Larynx', col: '#f6f1e6' }); c([0.0035, 1.492, 0.045], [0.0045, 1.49, 0.02], 0.0017, M);
+E('Glande thyroïde', 3, 'T'); e([0.017, 1.462, 0.038], [0.008, 0.018, 0.008], M); c([-0.01, 1.457, 0.045], [0.01, 1.457, 0.045], 0.004);
+E('Glandes parathyroïdes', 3, 'T', { col: '#d69bf5' }); e([0.021, 1.472, 0.03], [0.0025, 0.003, 0.002], M); e([0.021, 1.452, 0.03], [0.0025, 0.003, 0.002], M);
+// Muscles du cou
+E('Muscle platysma', 5, 'T', { col: '#cf6a5c', sheet: 1 }); cy([0, 1.49, 0.0], 0.058, 0.1, { ts: -1.3, tl: 2.6 });
+E('Muscle sterno-cléido-mastoïdien', 5, 'T'); f([0.06, 1.587, -0.018], [0.024, 1.437, 0.058], 0.011, 0.009, M);
+E('Muscles scalènes', 5, 'T', { col: '#a63d37' }); f([0.022, 1.55, -0.012], [0.052, 1.44, 0.0], 0.007, 0.006, M); f([0.02, 1.53, -0.02], [0.065, 1.435, -0.015], 0.006, 0.005, M);
+E('Muscle trapèze', 5, 'TR', { col: '#b8473f' }); sp(CHEST.p, sc(CHEST, 1.06), { phi: [1.2 * PI, 0.3 * PI], th: [0.05, 1.35], m: 1 }); f([0.018, 1.585, -0.05], [0.15, 1.445, -0.045], 0.02, 0.007, M);
+// Vertèbres cervicales
+E('Vertèbres cervicales', 4, 'T');
+function vert(y, rb, h, atlas) {
+  const z = zb(y);
+  if (atlas) { to([0, y, z - 0.008], 0.014, 0.0035, { rot: [PI / 2, 0, 0] }); c([-0.03, y, z - 0.006], [0.03, y, z - 0.006], 0.003); return; }
+  c([0, y - h / 2, z], [0, y + h / 2, z], rb); to([0, y, z - rb - 0.007], 0.009 + rb * 0.15, 0.0028, { rot: [PI / 2, 0, 0], arc: PI, rz: PI });
+  c([0, y, z - rb - 0.015], [0, y - h * 0.8, z - rb - 0.035], 0.0032); c([-rb - 0.018, y, z - rb * 0.6], [rb + 0.018, y, z - rb * 0.6], 0.0028);
+}
+const CV = [1.567, 1.551, 1.533, 1.515, 1.497, 1.479, 1.461];
+E('Atlas', 4, 'T', { p: 'Vertèbres cervicales', col: '#f2ead6' }); vert(CV[0], 0.012, 0.01, 1);
+E('Axis', 4, 'T', { p: 'Vertèbres cervicales', col: '#e5d9bb' }); vert(CV[1], 0.011, 0.012); c([0, CV[1], zb(CV[1])], [0, CV[0] + 0.006, zb(CV[1])], 0.004);
+cur = EL.find(x => x.n === 'Vertèbres cervicales'); for (let i = 2; i < 7; i++) vert(CV[i], 0.012, 0.011);
+// Vaisseaux du cou
+E('Artères carotides communes', 6, 'T', { col: ART }); t([[0.012, 1.372, 0.025], [0.02, 1.43, 0.03], [0.022, 1.5, 0.025]], 0.0042); t([[-0.018, 1.42, 0.03], [-0.021, 1.46, 0.028], [-0.022, 1.5, 0.025]], 0.0042);
+E('Artères carotides internes', 6, 'T', { col: '#e04a50' }); t([[0.022, 1.5, 0.025], [0.026, 1.55, 0.012], [0.025, 1.6, 0.0], [0.018, 1.625, 0.01]], 0.0032, M);
+E('Artères carotides externes', 6, 'T', { col: '#c22b31' }); t([[0.022, 1.5, 0.025], [0.03, 1.54, 0.035], [0.045, 1.57, 0.03], [0.058, 1.6, 0.0]], 0.0027, M);
+E('Artères vertébrales', 6, 'T', { col: '#e25a5f' }); t([[0.04, 1.43, 0.0], [0.03, 1.46, -0.02], [0.028, 1.55, -0.022], [0.015, 1.585, -0.03], [0.004, 1.6, -0.02]], 0.0022, M);
+E('Veines jugulaires internes', 6, 'T', { col: VEI }); t([[0.04, 1.6, -0.005], [0.034, 1.55, 0.008], [0.034, 1.48, 0.02], [0.03, 1.425, 0.025]], 0.005, M);
+E('Veines jugulaires externes', 6, 'T', { col: '#5a85e8' }); t([[0.058, 1.585, 0.005], [0.054, 1.52, 0.01], [0.05, 1.45, 0.012], [0.055, 1.425, 0.012]], 0.0022, M);
+
+// ================= THORAX =================
+E('Trachée', 8, 'TR', { col: CART }); c([0, 1.464, 0.026], [0, 1.335, 0.0], 0.0085); for (let i = 0; i < 12; i++) { const y = 1.455 - i * 0.0105; to([0, y, 0.026 - (1.464 - y) * 0.2], 0.009, 0.0016, { rot: [PI / 2, 0, 0] }); }
+E('Carène trachéale', 8, 'R', { col: '#8fc4cc' }); e([0, 1.331, -0.001], [0.006, 0.004, 0.005]);
+E('Thymus', 7, 'R'); e([0.009, 1.37, 0.07], [0.012, 0.032, 0.01], M);
+E('Œsophage', 9, 'TR', { col: '#e5937a' }); t([[0, 1.465, -0.004], [0, 1.4, -0.015], [0.002, 1.33, -0.03], [0.008, 1.25, -0.035], [0.012, 1.176, -0.022], [0.03, 1.145, 0.012]], 0.0075);
+E('Sternum', 4, 'R');
+E('Manubrium sternal', 4, 'R', { p: 'Sternum' }); bx([0, 1.405, 0.096], [0.024, 0.024, 0.005], { rot: [-0.25, 0, 0] });
+E('Corps du sternum', 4, 'R', { p: 'Sternum', col: '#e2d8be' }); bx([0, 1.315, 0.104], [0.017, 0.064, 0.0045], { rot: [-0.15, 0, 0] });
+E('Processus xiphoïde', 4, 'R', { p: 'Sternum', col: '#d6cba9' }); k([0, 1.235, 0.11], 0.007, 0.025, { rot: [PI - 0.1, 0, 0] });
+// Côtes
+const RX = [0.06, 0.085, 0.1, 0.112, 0.12, 0.125, 0.126, 0.124, 0.12, 0.114, 0.1, 0.085];
+function ribPts(i, t0, t1, n = 14) { const yb = 1.44 - i * 0.0215, yf = yb - 0.055 - i * 0.006, Rz = 0.082 + Math.min(i, 5) * 0.003; const P = []; for (let j = 0; j <= n; j++) { const tt = t0 + (t1 - t0) * j / n; P.push([RX[i] * Math.sin(tt), yb + (yf - yb) * Math.pow(tt / PI, 1.4), 0.012 - Rz * Math.cos(tt)]); } return P; }
+const RIBEND = [0.82, 0.78, 0.76, 0.74, 0.72, 0.7, 0.68, 0.66, 0.64, 0.62, 0.52, 0.42];
+E('Côtes vraies', 4, 'R'); for (let i = 0; i < 7; i++) t(ribPts(i, 0.15, RIBEND[i] * PI), 0.0042, M);
+E('Côtes fausses', 4, 'R', { col: '#e2d6b6' }); for (let i = 7; i < 10; i++) t(ribPts(i, 0.15, RIBEND[i] * PI), 0.0042, M);
+E('Côtes flottantes', 4, 'R', { col: '#d6c9a3' }); for (let i = 10; i < 12; i++) t(ribPts(i, 0.15, RIBEND[i] * PI), 0.0038, M);
+E('Cartilages costaux', 4, 'R', { col: CART }); for (let i = 0; i < 7; i++) { const P = ribPts(i, RIBEND[i] * PI, 0.95 * PI, 6); t(P, 0.0035, M); }
+for (let i = 7; i < 10; i++) { const a = ribPts(i, RIBEND[i] * PI, RIBEND[i] * PI, 1)[0], b = ribPts(6, 0.9 * PI, 0.9 * PI, 1)[0]; t([a, [(a[0] + b[0]) / 2 + 0.01, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2 + 0.008], b], 0.003, M); }
+E('Vertèbres thoraciques', 4, 'R'); for (let i = 0; i < 12; i++) vert(1.44 - i * 0.0225, 0.013 + i * 0.0007, 0.016);
+E('Disques intervertébraux', 4, 'TR', { col: '#9ec9de' });
+{ const ys = [...CV.slice(1), ...Array.from({ length: 12 }, (_, i) => 1.44 - i * 0.0225), ...Array.from({ length: 5 }, (_, i) => 1.155 - i * 0.034)]; for (let i = 0; i < ys.length - 1; i++) { const y = (ys[i] + ys[i + 1]) / 2, r = i < 6 ? 0.012 : i < 17 ? 0.014 : 0.019; c([0, y - 0.002, zb(y)], [0, y + 0.002, zb(y)], r); } }
+// Muscles du thorax et du dos
+E('Muscle grand pectoral', 5, 'R'); sp(CHEST.p, sc(CHEST, 1.02), { phi: [F + 0.05, 0.95], th: [0.42, 0.75], m: 1 }); f([0.1, 1.33, 0.1], [0.185, 1.355, 0.025], 0.026, 0.009, M);
+E('Muscle petit pectoral', 5, 'R', { col: '#a83c36' }); sp(CHEST.p, sc(CHEST, 0.99), { phi: [F + 0.45, 0.5], th: [0.4, 0.6], m: 1 });
+E('Muscle dentelé antérieur', 5, 'R', { col: '#b5503f' }); sp(CHEST.p, sc(CHEST, 1.0), { phi: [F + 0.95, 0.55], th: [0.6, 0.95], m: 1 });
+function icRibbon(t0, t1, inset) { for (let i = 0; i < 10; i++) { const A = ribPts(i, t0, Math.min(t1, RIBEND[i] * PI), 10).map(p => [p[0] * inset, p[1], p[2] * inset]); const B = ribPts(i + 1, t0, Math.min(t1, RIBEND[i] * PI), 10).map(p => [p[0] * inset, p[1], p[2] * inset]); rb(A, B, M); } }
+E('Muscles intercostaux externes', 5, 'R', { col: '#b7514a' }); icRibbon(0.2, 0.7 * PI, 1.0);
+E('Muscles intercostaux internes', 5, 'R', { col: '#8f342f' }); icRibbon(0.35 * PI, 0.9 * PI, 0.965);
+E('Muscle grand dorsal', 5, 'R', { col: '#b64a42' }); sp(CHEST.p, sc(CHEST, 1.035), { phi: [1.03 * PI, 0.45 * PI], th: [1.0, 0.95], m: 1 }); sp(ABD.p, sc(ABD, 1.04), { phi: [1.25 * PI, 0.24 * PI], th: [0.5, 0.9], m: 1 }); f([0.13, 1.25, -0.09], [0.18, 1.35, -0.01], 0.018, 0.008, M);
+E('Muscles rhomboïdes', 5, 'R', { col: '#a33f39' }); sp(CHEST.p, sc(CHEST, 1.02), { phi: [1.37 * PI, 0.12 * PI], th: [0.35, 0.6], m: 1 });
+E('Muscles érecteurs du rachis', 5, 'R', { col: '#9c3a34' }); { const P = []; for (let y = 0.92; y <= 1.46; y += 0.06) P.push([0.022, y, zb(y) - 0.055]); t(P, 0.012, M); }
+// Poumons
+E('Poumon droit', 8, 'R'); E('Poumon gauche', 8, 'R');
+E('Lobe supérieur droit', 8, 'R', { p: 'Poumon droit', col: '#f5adb4' }); e([-0.075, 1.335, -0.003], [0.057, 0.075, 0.068]);
+E('Lobe moyen droit', 8, 'R', { p: 'Poumon droit', col: '#ee98a2' }); e([-0.083, 1.255, 0.035], [0.055, 0.042, 0.042]);
+E('Lobe inférieur droit', 8, 'R', { p: 'Poumon droit', col: '#e8848f' }); e([-0.078, 1.225, -0.03], [0.06, 0.068, 0.058]);
+E('Lobe supérieur gauche', 8, 'R', { p: 'Poumon gauche', col: '#f5adb4' }); e([0.088, 1.315, 0.0], [0.05, 0.085, 0.066]);
+E('Lobe inférieur gauche', 8, 'R', { p: 'Poumon gauche', col: '#e8848f' }); e([0.09, 1.215, -0.03], [0.052, 0.07, 0.056]);
+E('Bronches principales', 8, 'R', { col: CART }); c([0, 1.332, 0], [-0.045, 1.305, -0.005], 0.0058); c([0, 1.332, 0], [0.05, 1.3, -0.005], 0.005);
+const LOBB = [[[-0.045, 1.305, -0.005], [-0.068, 1.335, -0.005]], [[-0.045, 1.305, -0.005], [-0.07, 1.265, 0.03]], [[-0.045, 1.305, -0.005], [-0.07, 1.235, -0.028]], [[0.05, 1.3, -0.005], [0.075, 1.33, 0.0]], [[0.05, 1.3, -0.005], [0.08, 1.24, -0.022]]];
+E('Bronches lobaires', 8, 'R', { col: '#acd8de' }); for (const [a, b] of LOBB) c(a, b, 0.0034);
+const SEG = []; { const R = rng(7); for (const [, b] of LOBB) for (let j = 0; j < 4; j++) { const d = [R() - 0.5, R() - 0.5, R() - 0.5]; const n = Math.hypot(...d); const q = [b[0] + d[0] / n * 0.024 + Math.sign(b[0]) * 0.008, b[1] + d[1] / n * 0.024, b[2] + d[2] / n * 0.02]; SEG.push([b, q]); } }
+E('Bronches segmentaires', 8, 'R', { col: '#c7e5ea' }); for (const [a, b] of SEG) c(a, b, 0.0019);
+E('Bronchioles', 8, 'R', { col: '#e3f2f4' }); { const R = rng(11); for (const [, b] of SEG) for (let j = 0; j < 3; j++) { const q = [b[0] + (R() - 0.5) * 0.024, b[1] + (R() - 0.5) * 0.024, b[2] + (R() - 0.5) * 0.024]; c(b, q, 0.0009); } }
+const LR = { p: [-0.08, 1.275, -0.003], s: [0.062, 0.128, 0.076] }, LL = { p: [0.088, 1.27, -0.005], s: [0.056, 0.125, 0.072] };
+E('Plèvre pariétale', 8, 'R', { col: '#cfe7f5', sheet: 1 }); sp(LR.p, sc(LR, 1.12), { phi: [PI * 1.15, 1.5 * PI] }); sp(LL.p, sc(LL, 1.12), { phi: [PI * 1.35, 1.5 * PI] });
+E('Plèvre viscérale', 8, 'R', { col: '#f7d7dd', sheet: 1 }); sp(LR.p, sc(LR, 1.04), { phi: [PI * 0.9, 1.7 * PI] }); sp(LL.p, sc(LL, 1.04), { phi: [PI * 1.4, 1.7 * PI] });
+E('Médiastin', 8, 'R', { col: '#b8c8e6', sheet: 1 }); e([0.008, 1.29, 0.01], [0.036, 0.11, 0.08]);
+// Cœur
+E('Cœur', 6, 'R');
+const HC = [0.02, 1.265, 0.04];
+E('Péricarde', 6, 'R', { p: 'Cœur', col: '#e9c6b0', sheet: 1 }); sp(HC, [0.068, 0.07, 0.06], { phi: [0.8 * PI, 1.55 * PI], th: [0.2, 2.6] });
+E('Épicarde', 6, 'R', { p: 'Cœur', col: '#f2b9a0' }); sp(HC, [0.058, 0.06, 0.05], { phi: [1.05 * PI, 0.95 * PI], th: [0.35, 2.2] });
+E('Myocarde', 6, 'R', { p: 'Cœur', col: '#a8222b' }); sp(HC, [0.054, 0.056, 0.046], { phi: [1.0 * PI, 1.0 * PI], th: [0.4, 2.3] });
+E('Endocarde', 6, 'R', { p: 'Cœur', col: '#f1a2a6' }); sp(HC, [0.049, 0.051, 0.041], { phi: [0.95 * PI, 1.1 * PI], th: [0.5, 2.3] });
+E('Oreillette droite', 6, 'R', { p: 'Cœur', col: '#6d7ed8' }); e([-0.022, 1.287, 0.046], [0.021, 0.023, 0.021]);
+E('Oreillette gauche', 6, 'R', { p: 'Cœur', col: '#e2656b' }); e([0.026, 1.305, 0.008], [0.022, 0.016, 0.018]);
+E('Ventricule droit', 6, 'R', { p: 'Cœur', col: '#5568c7' }); e([0.008, 1.25, 0.068], [0.03, 0.032, 0.018], { rot: [0, 0, 0.35] });
+E('Ventricule gauche', 6, 'R', { p: 'Cœur', col: '#c8303a' }); e([0.045, 1.243, 0.034], [0.028, 0.042, 0.028], { rot: [0.2, 0, 0.6] });
+E('Septum interauriculaire', 6, 'R', { p: 'Cœur', col: '#d79a9a' }); e([0.002, 1.295, 0.027], [0.0018, 0.015, 0.016], { rot: [0, -0.5, 0] });
+E('Septum interventriculaire', 6, 'R', { p: 'Cœur', col: '#b9575e' }); e([0.028, 1.25, 0.052], [0.002, 0.032, 0.02], { rot: [0, -0.7, 0.5] });
+E('Valve tricuspide', 6, 'R', { p: 'Cœur', col: '#f4e1c6' }); to([-0.006, 1.272, 0.056], 0.0075, 0.0014, { rot: [0, -0.9, 0] });
+E('Valve pulmonaire', 6, 'R', { p: 'Cœur', col: '#ead3b0' }); to([0.008, 1.292, 0.078], 0.0055, 0.0013, { rot: [-1.1, 0, 0] });
+E('Valve mitrale', 6, 'R', { p: 'Cœur', col: '#f4e1c6' }); to([0.036, 1.282, 0.026], 0.0075, 0.0014, { rot: [0.8, 0.6, 0] });
+E('Valve aortique', 6, 'R', { p: 'Cœur', col: '#ead3b0' }); to([0.014, 1.288, 0.045], 0.0055, 0.0013, { rot: [-1.3, 0, 0.3] });
+E('Cordages tendineux', 6, 'R', { p: 'Cœur', col: '#fff6e0' }); for (const [a, b] of [[[-0.006, 1.268, 0.058], [0.0, 1.245, 0.068]], [[-0.003, 1.268, 0.054], [0.01, 1.24, 0.062]], [[0.036, 1.278, 0.028], [0.046, 1.245, 0.036]], [[0.04, 1.279, 0.022], [0.052, 1.25, 0.028]]]) c(a, b, 0.0005);
+E('Artères coronaires', 6, 'R', { p: 'Cœur', col: '#ff3b3b' }); t([[0.016, 1.298, 0.075], [0.03, 1.27, 0.088], [0.048, 1.232, 0.072], [0.062, 1.212, 0.052]], 0.0017); t([[0.008, 1.3, 0.07], [-0.025, 1.28, 0.068], [-0.038, 1.248, 0.045], [-0.015, 1.222, 0.03]], 0.0017); t([[0.025, 1.302, 0.062], [0.058, 1.285, 0.04], [0.066, 1.262, 0.005]], 0.0015);
+E('Sinus coronaire', 6, 'R', { p: 'Cœur', col: '#3a6ad8' }); t([[0.066, 1.268, 0.0], [0.03, 1.258, -0.006], [0.0, 1.262, 0.005], [-0.014, 1.27, 0.02]], 0.0035);
+// Gros vaisseaux
+E('Aorte ascendante', 6, 'R', { col: ART }); t([[0.014, 1.285, 0.044], [0.008, 1.32, 0.048], [0.005, 1.345, 0.045]], 0.009);
+E('Crosse aortique', 6, 'R', { col: '#e23b44' }); t([[0.005, 1.345, 0.045], [0.006, 1.368, 0.028], [0.018, 1.37, -0.01], [0.025, 1.345, -0.04]], 0.0088);
+E('Aorte thoracique', 6, 'R', { col: '#cf2c34' }); t([[0.025, 1.345, -0.04], [0.025, 1.28, -0.058], [0.02, 1.2, -0.062], [0.013, 1.15, -0.058]], 0.0082);
+E('Tronc artériel brachiocéphalique', 6, 'R', { col: '#e5474f' }); t([[0.002, 1.362, 0.036], [-0.01, 1.395, 0.034], [-0.018, 1.42, 0.03]], 0.0055);
+E('Tronc pulmonaire', 6, 'R', { col: '#4d6fe0' }); t([[0.008, 1.29, 0.076], [0.012, 1.315, 0.064], [0.014, 1.333, 0.045]], 0.0085);
+E('Artère pulmonaire droite', 6, 'R', { col: '#5a7ae6' }); t([[0.014, 1.333, 0.045], [-0.01, 1.328, 0.012], [-0.04, 1.315, 0.0], [-0.055, 1.31, -0.002]], 0.006);
+E('Artère pulmonaire gauche', 6, 'R', { col: '#5a7ae6' }); t([[0.014, 1.333, 0.045], [0.035, 1.33, 0.02], [0.06, 1.32, 0.0]], 0.006);
+E('Veines pulmonaires', 6, 'R', { col: '#e0565e' }); for (const q of [[-0.05, 1.318, -0.005], [-0.05, 1.285, -0.01], [0.06, 1.315, -0.004], [0.06, 1.285, -0.01]]) t([q, [(q[0] + 0.026) / 2, (q[1] + 1.303) / 2, -0.002], [0.026, 1.303, 0.006]], 0.0042);
+E('Veine cave supérieure', 6, 'R', { col: VEI }); t([[-0.026, 1.41, 0.03], [-0.024, 1.35, 0.036], [-0.022, 1.305, 0.042]], 0.008);
+E('Veine cave inférieure', 6, 'R', { col: '#2f58c8' }); t([[-0.018, 0.985, -0.018], [-0.022, 1.08, -0.03], [-0.025, 1.17, -0.025], [-0.022, 1.26, 0.035]], 0.0095);
+E('Veine azygos', 6, 'R', { col: '#4a70dc' }); t([[-0.008, 1.1, -0.07], [-0.012, 1.25, -0.072], [-0.014, 1.345, -0.062], [-0.02, 1.37, 0.0], [-0.024, 1.365, 0.03]], 0.0035);
+// Seins et peau du thorax
+E('Glandes mammaires', 13, 'R', { col: '#f3cdb0' }); e([0.09, 1.262, 0.115], [0.042, 0.038, 0.022], { m: 1, sex: 'F' }); e([0.095, 1.262, 0.104], [0.015, 0.014, 0.004], { m: 1, sex: 'M' });
+E('Mamelons', 13, 'R', { col: '#a8574b' }); e([0.094, 1.258, 0.139], [0.0042, 0.0042, 0.004], { m: 1, sex: 'F' }); e([0.096, 1.262, 0.112], [0.0032, 0.0032, 0.003], { m: 1, sex: 'M' });
+E('Aréoles', 13, 'R', { col: '#c37a68' }); cy([0.094, 1.259, 0.1355], 0.015, 0.0015, { rot: [PI / 2 - 0.15, 0, 0], closed: 1, m: 1, sex: 'F' }); cy([0.096, 1.262, 0.1095], 0.0095, 0.0012, { rot: [PI / 2, 0, 0], closed: 1, m: 1, sex: 'M' });
+E('Diaphragme', 5, 'R', { col: '#b24d45' }); sp([0, 1.06, -0.005], [0.13, 0.12, 0.095], { th: [0, 1.3] });
+E('Hiatus œsophagien', 5, 'R', { col: '#ffe0a0' }); to([0.012, 1.177, -0.02], 0.0085, 0.0018, { rot: [PI / 2, 0, 0] });
+E('Hiatus aortique', 5, 'R', { col: '#ffe0a0' }); to([0.012, 1.15, -0.06], 0.0095, 0.0018, { rot: [PI / 2 - 0.6, 0, 0] });
+
+// ================= ABDOMEN =================
+E('Estomac', 9, 'R');
+E('Cardia', 9, 'R', { p: 'Estomac', col: '#ecb080' }); e([0.036, 1.143, 0.018], [0.011, 0.01, 0.011]);
+E('Fundus gastrique', 9, 'R', { p: 'Estomac', col: '#e8a26e' }); e([0.066, 1.148, 0.012], [0.032, 0.03, 0.03]);
+E("Corps de l'estomac", 9, 'R', { p: 'Estomac', col: '#e39a62' }); e([0.055, 1.09, 0.045], [0.034, 0.05, 0.03], { rot: [0, 0, -0.45] });
+E('Pylore', 9, 'R', { p: 'Estomac', col: '#d98c55' }); f([0.03, 1.055, 0.06], [-0.006, 1.05, 0.06], 0.014, 0.014);
+E('Sphincter pylorique', 9, 'R', { p: 'Estomac', col: '#b86a3c' }); to([-0.009, 1.05, 0.06], 0.009, 0.0028, { rot: [0, PI / 2, 0] });
+E('Foie', 9, 'R');
+E('Lobe droit du foie', 9, 'R', { p: 'Foie', col: '#8c3b2d' }); e([-0.058, 1.118, 0.02], [0.08, 0.056, 0.072]);
+E('Lobe gauche du foie', 9, 'R', { p: 'Foie', col: '#9c4636' }); e([0.038, 1.14, 0.045], [0.052, 0.028, 0.045], { rot: [0, 0, -0.15] });
+E('Ligament falciforme', 9, 'R', { p: 'Foie', col: '#f1d6b0' }); bx([0.0, 1.145, 0.08], [0.0012, 0.028, 0.02]);
+E('Vésicule biliaire', 9, 'R', { col: '#4f9a4a' }); f([-0.055, 1.085, 0.06], [-0.05, 1.065, 0.092], 0.01, 0.009);
+E('Canal cystique', 9, 'R', { col: '#7bb35a' }); t([[-0.052, 1.08, 0.058], [-0.042, 1.084, 0.045], [-0.03, 1.078, 0.035]], 0.0018);
+E('Canal hépatique commun', 9, 'R', { col: '#8fbf5e' }); t([[-0.03, 1.1, 0.04], [-0.03, 1.078, 0.035]], 0.002);
+E('Canal cholédoque', 9, 'R', { col: '#6aa84f' }); t([[-0.03, 1.078, 0.035], [-0.028, 1.06, 0.02], [-0.03, 1.035, 0.01]], 0.0022);
+E('Pancréas', 9, 'R');
+E('Tête du pancréas', 9, 'R', { p: 'Pancréas', col: '#f0c98c' }); e([-0.022, 1.04, 0.008], [0.017, 0.02, 0.013]);
+E('Corps du pancréas', 9, 'R', { p: 'Pancréas', col: '#ebbf7c' }); f([-0.005, 1.05, 0.005], [0.055, 1.07, -0.008], 0.011, 0.009);
+E('Queue du pancréas', 9, 'R', { p: 'Pancréas', col: '#e5b46c' }); f([0.05, 1.068, -0.008], [0.09, 1.09, -0.025], 0.008, 0.007);
+E('Canal pancréatique', 9, 'R', { col: '#c99a4c' }); t([[0.085, 1.088, -0.012], [0.04, 1.067, 0.002], [0.0, 1.05, 0.012], [-0.028, 1.036, 0.016]], 0.0015);
+E('Rate', 7, 'R', { col: '#7b2f5a' }); e([0.1, 1.115, -0.045], [0.02, 0.042, 0.028], { rot: [0.3, 0, -0.35] });
+E('Duodénum', 9, 'R', { col: '#f0a87c' }); t([[-0.008, 1.05, 0.058], [-0.035, 1.052, 0.042], [-0.046, 1.025, 0.022], [-0.035, 0.998, 0.01], [-0.005, 0.996, 0.008], [0.02, 1.01, 0.012], [0.028, 1.03, 0.025]], 0.0095);
+function coil(seed, x0, x1, y0, y1, z0, z1, rows, start, end) { const P = [start]; for (let r = 0; r < rows; r++) { const y = y0 + (y1 - y0) * r / (rows - 1); const dir = r % 2 ? -1 : 1; for (let j = 0; j <= 4; j++) { const u = j / 4; const x = dir > 0 ? x0 + (x1 - x0) * u : x1 - (x1 - x0) * u; P.push([x, y, z0 + (z1 - z0) * (0.5 + 0.5 * Math.sin(u * PI * 2 + r))]); } } P.push(end); return P; }
+E('Jéjunum', 9, 'R', { col: '#f4b48a' }); t(coil(1, -0.02, 0.085, 1.035, 0.975, 0.03, 0.07, 5, [0.028, 1.03, 0.025], [0.0, 0.97, 0.05]), 0.0095);
+E('Iléon', 9, 'R', { col: '#eba277' }); t(coil(2, 0.04, -0.06, 0.97, 0.915, 0.03, 0.07, 5, [0.0, 0.97, 0.05], [-0.058, 0.94, 0.03]), 0.009);
+E('Valve iléo-cæcale', 9, 'R', { col: '#b8693e' }); to([-0.06, 0.94, 0.03], 0.0065, 0.002, { rot: [0, PI / 2, 0] });
+E('Appendice vermiforme', 9, 'R', { col: '#d08a5e' }); t([[-0.075, 0.913, 0.028], [-0.072, 0.893, 0.032], [-0.06, 0.88, 0.026]], 0.003);
+E('Cæcum', 9, 'R', { col: '#d58f5f' }); e([-0.077, 0.932, 0.03], [0.022, 0.022, 0.02]);
+E('Côlon ascendant', 9, 'R', { col: '#c98452' }); t([[-0.085, 0.945, 0.03], [-0.09, 1.0, 0.025], [-0.088, 1.045, 0.028]], 0.015);
+E('Angle colique droit', 9, 'R', { col: '#b97446' }); t([[-0.088, 1.045, 0.028], [-0.085, 1.065, 0.04], [-0.07, 1.068, 0.052]], 0.0148);
+E('Côlon transverse', 9, 'R', { col: '#c98452' }); t([[-0.07, 1.068, 0.052], [-0.03, 1.04, 0.075], [0.02, 1.035, 0.078], [0.07, 1.072, 0.052]], 0.014);
+E('Angle colique gauche', 9, 'R', { col: '#b97446' }); t([[0.07, 1.072, 0.052], [0.092, 1.095, 0.028], [0.095, 1.075, 0.005]], 0.013);
+E('Côlon descendant', 9, 'R', { col: '#c98452' }); t([[0.095, 1.075, 0.005], [0.097, 1.0, 0.005], [0.093, 0.94, 0.012]], 0.0125);
+E('Côlon sigmoïde', 9, 'R', { col: '#be7a4a' }); t([[0.093, 0.94, 0.012], [0.07, 0.905, 0.035], [0.035, 0.925, 0.02], [0.01, 0.91, -0.025], [0.004, 0.9, -0.042]], 0.011);
+E('Péritoine', 9, 'R', { col: '#f2e3c6', sheet: 1 }); sp([0, 1.0, 0.01], [0.122, 0.13, 0.092], { phi: [0.9 * PI, 1.2 * PI] });
+E('Mésentère', 9, 'R', { col: '#f3d9a6', sheet: 1 }); e([-0.005, 0.99, 0.015], [0.05, 0.045, 0.004], { rot: [0.2, 0, 0.7] });
+E('Grand épiploon', 9, 'R', { col: '#f7e2a8', sheet: 1 }); e([0, 0.995, 0.088], [0.09, 0.07, 0.0045]);
+// Reins
+function kidney(x, y, side) {
+  const o = side > 0 ? 'Rein gauche' : 'Rein droit';
+  cur = EL.find(q => q.n === 'Cortex rénal'); sp([x, y, -0.055], [0.022, 0.046, 0.018], { phi: side > 0 ? [0.85 * PI, 1.5 * PI] : [1.65 * PI, 1.5 * PI], tags: [o] });
+  cur = EL.find(q => q.n === 'Médulla rénale'); e([x, y, -0.055], [0.016, 0.037, 0.0135], { tags: [o] });
+  cur = EL.find(q => q.n === 'Pyramides rénales'); for (const dy of [-0.024, -0.008, 0.008, 0.024]) k([x + side * 0.004, y + dy, -0.053], 0.0055, 0.016, { rot: [0, 0, side * (-PI / 2) + dy * 8 * side], tags: [o] });
+  cur = EL.find(q => q.n === 'Bassinet'); e([x - side * 0.016, y, -0.052], [0.008, 0.013, 0.006], { tags: [o] });
+}
+E('Rein droit', 10, 'R'); E('Rein gauche', 10, 'R');
+E('Cortex rénal', 10, 'R', { col: '#9b3b32' }); E('Médulla rénale', 10, 'R', { col: '#c9645a' }); E('Pyramides rénales', 10, 'R', { col: '#e08a73' }); E('Bassinet', 10, 'R', { col: '#efd46c' });
+kidney(-0.066, 1.055, -1); kidney(0.066, 1.07, 1);
+E('Glandes surrénales', 3, 'R'); k([-0.06, 1.108, -0.055], 0.012, 0.016, { sz: 0.5 }); k([0.06, 1.123, -0.055], 0.012, 0.016, { sz: 0.5 });
+E('Uretères', 10, 'R', { col: '#ecc44a' }); t([[-0.05, 1.05, -0.05], [-0.047, 1.0, -0.045], [-0.05, 0.93, -0.02], [-0.022, 0.9, 0.022]], 0.0022); t([[0.05, 1.065, -0.05], [0.047, 1.0, -0.045], [0.05, 0.93, -0.02], [0.022, 0.9, 0.022]], 0.0022);
+E('Vertèbres lombaires', 4, 'R'); for (let i = 0; i < 5; i++) vert(1.155 - i * 0.034 - 0.017, 0.019, 0.022);
+E('Sacrum', 4, 'R'); e([0, 0.93, -0.06], [0.042, 0.052, 0.014], { rot: [0.55, 0, 0] });
+E('Coccyx', 4, 'R', { col: '#d6c9a3' }); k([0, 0.86, -0.06], 0.008, 0.028, { rot: [PI - 0.6, 0, 0] });
+// Muscles abdominaux
+E("Muscle grand droit de l'abdomen", 5, 'R'); sp(ABD.p, sc(ABD, 1.02), { phi: [F + 0.035, 0.38], th: [0.42, 1.88], m: 1 });
+E('Ligne blanche', 5, 'R', { col: '#efe6d6' }); sp(ABD.p, sc(ABD, 1.021), { phi: [F - 0.035, 0.07], th: [0.42, 1.88] });
+E("Muscle oblique externe de l'abdomen", 5, 'R', { col: '#b8483f' }); sp(ABD.p, sc(ABD, 1.02), { phi: [F + 0.42, 1.0], th: [0.5, 1.6], m: 1 });
+E("Muscle oblique interne de l'abdomen", 5, 'R', { col: '#a43e37' }); sp(ABD.p, sc(ABD, 0.985), { phi: [F + 0.42, 0.95], th: [0.65, 1.45], m: 1 });
+E("Muscle transverse de l'abdomen", 5, 'R', { col: '#8f362f' }); sp(ABD.p, sc(ABD, 0.95), { phi: [F + 0.05, 1.4], th: [0.6, 1.5], m: 1 });
+E('Muscle carré des lombes', 5, 'R', { col: '#9a3a33' }); f([0.045, 0.97, -0.065], [0.05, 1.13, -0.07], 0.016, 0.009, M);
+E('Muscle grand psoas', 5, 'R', { col: '#b4473f' }); f([0.03, 1.13, -0.04], [0.085, 0.86, 0.03], 0.016, 0.016, M);
+E('Muscle iliaque', 5, 'R', { col: '#a8423b' }); e([0.088, 0.955, -0.005], [0.034, 0.04, 0.01], { rot: [0.3, -0.6, 0.2], m: 1 });
+// Vaisseaux abdominaux
+E('Aorte abdominale', 6, 'R', { col: ART }); t([[0.013, 1.15, -0.058], [0.009, 1.07, -0.045], [0.005, 0.985, -0.028]], 0.0078);
+E('Tronc cœliaque', 6, 'R', { col: '#e5474f' }); c([0.012, 1.135, -0.052], [0.012, 1.13, -0.03], 0.0032);
+E('Artère mésentérique supérieure', 6, 'R', { col: '#d9363e' }); t([[0.011, 1.115, -0.05], [0.01, 1.09, -0.02], [0.0, 1.03, 0.02], [-0.02, 0.97, 0.04]], 0.003);
+E('Artère mésentérique inférieure', 6, 'R', { col: '#cf2f37' }); t([[0.007, 1.02, -0.035], [0.025, 0.99, -0.01], [0.05, 0.95, 0.0]], 0.0024);
+E('Artères rénales', 6, 'R', { col: '#e23b44' }); c([0.01, 1.07, -0.047], [0.05, 1.07, -0.052], 0.003); c([0.008, 1.065, -0.046], [-0.05, 1.055, -0.052], 0.003);
+E('Veines rénales', 6, 'R', { col: VEI }); c([-0.022, 1.06, -0.035], [-0.05, 1.052, -0.05], 0.0035); c([-0.02, 1.075, -0.03], [0.05, 1.068, -0.048], 0.0035);
+E('Veine porte hépatique', 6, 'R', { col: '#7e57c2' }); t([[0.01, 1.05, 0.0], [-0.015, 1.065, 0.012], [-0.03, 1.09, 0.025]], 0.0055);
+E('Vessie', 10, 'R', { col: '#e8c25a' }); e([0, 0.895, 0.04], [0.034, 0.03, 0.03]);
+E('Trigone vésical', 10, 'R', { col: '#d39a2a' }); k([0, 0.872, 0.036], 0.012, 0.004, { rot: [PI, 0, 0], seg: 3 });
+E('Urètre', 10, 'R', { col: '#f0d070' }); t([[0, 0.866, 0.036], [0, 0.85, 0.035], [0, 0.832, 0.05], [0, 0.842, 0.072], [0.0, 0.815, 0.092], [0, 0.778, 0.106]], 0.0019, { sex: 'M' }); t([[0, 0.866, 0.036], [0, 0.85, 0.042], [0, 0.836, 0.05]], 0.0024, { sex: 'F' });
+E('Sphincter urétral', 10, 'R', { col: '#b77d1e' }); to([0, 0.86, 0.036], 0.0045, 0.0018, { rot: [PI / 2, 0, 0] });
+E('Rectum', 9, 'R', { col: '#b86b42' }); t([[0.004, 0.9, -0.042], [0.0, 0.87, -0.05], [0, 0.84, -0.045]], 0.011);
+E('Canal anal', 9, 'R', { col: '#a65d36' }); c([0, 0.84, -0.045], [0, 0.812, -0.052], 0.0055);
+E('Anus', 9, 'R', { col: '#6b3520' }); to([0, 0.808, -0.054], 0.004, 0.0018, { rot: [PI / 2, 0, 0] });
+E('Sphincter anal', 9, 'R', { col: '#8f4a2a' }); to([0, 0.826, -0.049], 0.008, 0.003, { rot: [PI / 2, 0, 0] });
+// Bassin osseux
+E('Os coxal', 4, 'R');
+E('Ilion', 4, 'R', { p: 'Os coxal' }); e([0.09, 0.97, -0.02], [0.054, 0.055, 0.011], { rot: [0.25, -0.75, 0], m: 1 });
+E('Crête iliaque', 4, 'R', { p: 'Ilion', col: '#f2eadb' }); t([[0.045, 0.992, -0.066], [0.09, 1.022, -0.055], [0.13, 1.008, -0.012], [0.135, 0.985, 0.03], [0.122, 0.962, 0.055]], 0.0045, M);
+E('Ischion', 4, 'R', { p: 'Os coxal', col: '#e0d5b8' }); f([0.085, 0.875, -0.02], [0.065, 0.835, -0.04], 0.012, 0.01, M);
+E('Pubis', 4, 'R', { p: 'Os coxal', col: '#e6dcc2' }); f([0.08, 0.885, 0.025], [0.008, 0.886, 0.054], 0.008, 0.007, M); f([0.01, 0.872, 0.05], [0.06, 0.838, -0.015], 0.006, 0.005, M);
+E('Symphyse pubienne', 4, 'R', { col: CART }); bx([0, 0.884, 0.054], [0.005, 0.016, 0.009]);
+E('Articulation sacro-iliaque', 4, 'R', { col: CART }); e([0.042, 0.945, -0.055], [0.0035, 0.026, 0.012], { rot: [0.5, 0.3, 0], m: 1 });
+E('Muscle grand fessier', 5, 'I'); e([0.08, 0.875, -0.075], [0.065, 0.075, 0.035], { rot: [0.1, 0.25, -0.2], m: 1 });
+E('Muscle moyen fessier', 5, 'I', { col: '#a8423b' }); e([0.1, 0.94, -0.05], [0.05, 0.045, 0.025], { rot: [0.2, -0.5, -0.3], m: 1 });
+E('Muscle petit fessier', 5, 'I', { col: '#92382f' }); e([0.105, 0.94, -0.035], [0.038, 0.032, 0.014], { rot: [0.2, -0.6, -0.3], m: 1 });
+E('Muscle piriforme', 5, 'I', { col: '#b85549' }); f([0.025, 0.92, -0.065], [0.13, 0.89, -0.035], 0.009, 0.007, M);
+E('Périnée', 5, 'R', { col: '#c4705e' }); e([0, 0.818, 0.0], [0.035, 0.004, 0.048]);
+E('Plancher pelvien', 5, 'R', { col: '#a9473e', sheet: 1 }); sp([0, 0.87, -0.005], [0.058, 0.04, 0.055], { th: [PI / 2, PI / 2] });
+
+// ================= REPRODUCTEUR FÉMININ =================
+E('Ovaires', 11, 'R', { sex: 'F', col: '#f2a6c8' }); e([0.058, 0.952, -0.004], [0.008, 0.012, 0.006], { rot: [0, 0, 0.5], m: 1 });
+E('Trompes de Fallope', 11, 'R', { sex: 'F', col: '#e57fb0' }); t([[0.02, 0.962, 0.02], [0.042, 0.97, 0.016], [0.062, 0.968, 0.004], [0.066, 0.958, -0.01]], 0.0022, M);
+E('Pavillon de la trompe', 11, 'R', { sex: 'F', col: '#d65f99' }); k([0.064, 0.955, -0.013], 0.0065, 0.008, { rot: [0.9, 0, -0.3], open: 1, m: 1 });
+E('Utérus', 11, 'R', { sex: 'F' });
+E('Myomètre', 11, 'R', { p: 'Utérus', sex: 'F', col: '#d6517f' }); sp([0, 0.94, 0.012], [0.025, 0.031, 0.018], { phi: [0.6 * PI, 1.8 * PI], rot: [0.55, 0, 0] });
+E('Endomètre', 11, 'R', { p: 'Utérus', sex: 'F', col: '#f48aa8' }); e([0, 0.942, 0.013], [0.012, 0.019, 0.006], { rot: [0.55, 0, 0] });
+E("Col de l'utérus", 11, 'R', { p: 'Utérus', sex: 'F', col: '#c94a7a' }); c([0, 0.917, 0.0], [0, 0.903, -0.01], 0.0085);
+E('Vagin', 11, 'R', { sex: 'F', col: '#e98bb0' }); t([[0, 0.9, -0.012], [0, 0.875, -0.004], [0, 0.85, 0.012], [0, 0.836, 0.028]], 0.0085);
+E('Hymen', 11, 'R', { sex: 'F', col: '#f7c9da' }); to([0, 0.835, 0.03], 0.0055, 0.0011, { rot: [1.0, 0, 0] });
+E('Vulve', 11, 'R', { sex: 'F' });
+E('Mont du pubis', 11, 'R', { p: 'Vulve', sex: 'F', col: '#e9b090' }); e([0, 0.892, 0.098], [0.032, 0.022, 0.014]);
+E('Grandes lèvres', 11, 'R', { p: 'Vulve', sex: 'F', col: '#dc9d86' }); f([0.012, 0.872, 0.082], [0.009, 0.818, 0.035], 0.0065, 0.008, M);
+E('Petites lèvres', 11, 'R', { p: 'Vulve', sex: 'F', col: '#d97b8f' }); f([0.0045, 0.862, 0.072], [0.004, 0.825, 0.04], 0.0022, 0.006, M);
+E('Clitoris', 11, 'R', { p: 'Vulve', sex: 'F', col: '#c9567a' }); e([0, 0.866, 0.08], [0.003, 0.0035, 0.003]); c([0, 0.868, 0.078], [0, 0.88, 0.06], 0.0022);
+// ================= REPRODUCTEUR MASCULIN =================
+E('Testicules', 12, 'R', { sex: 'M', col: '#8cc2ea' }); e([0.016, 0.79, 0.074], [0.011, 0.016, 0.011], { rot: [0.2, 0, 0], m: 1 });
+E('Épididyme', 12, 'R', { sex: 'M', col: '#3f86c4' }); t([[0.018, 0.807, 0.066], [0.022, 0.795, 0.062], [0.02, 0.776, 0.064]], 0.003, M);
+E('Scrotum', 12, 'R', { sex: 'M', col: '#d4987a', sheet: 1 }); e([0, 0.79, 0.075], [0.034, 0.028, 0.024]);
+E('Cordon spermatique', 12, 'R', { sex: 'M', col: '#6aa6d6' }); t([[0.018, 0.808, 0.07], [0.026, 0.84, 0.082], [0.045, 0.875, 0.078], [0.06, 0.89, 0.065]], 0.0035, M);
+E('Canaux déférents', 12, 'R', { sex: 'M', col: '#2f6fb0' }); t([[0.02, 0.78, 0.065], [0.024, 0.808, 0.062], [0.028, 0.842, 0.078], [0.058, 0.888, 0.06], [0.06, 0.905, 0.035], [0.035, 0.898, 0.005], [0.012, 0.88, 0.01]], 0.0015, M);
+E('Vésicules séminales', 12, 'R', { sex: 'M', col: '#7fb4e0' }); f([0.012, 0.876, 0.012], [0.035, 0.892, 0.004], 0.006, 0.004, M);
+E('Canaux éjaculateurs', 12, 'R', { sex: 'M', col: '#1f5a96' }); t([[0.011, 0.876, 0.014], [0.004, 0.862, 0.024], [0.001, 0.854, 0.032]], 0.0012, M);
+E('Prostate', 12, 'R', { sex: 'M', col: '#4f97d1' }); e([0, 0.854, 0.033], [0.017, 0.013, 0.014]);
+E('Glandes bulbo-urétrales', 12, 'R', { sex: 'M', col: '#9fcaf0' }); e([0.007, 0.838, 0.04], [0.0028, 0.0028, 0.0028], M);
+E('Pénis', 12, 'R', { sex: 'M' });
+E('Corps caverneux', 12, 'R', { p: 'Pénis', sex: 'M', col: '#6aa0cc' }); t([[0.007, 0.856, 0.068], [0.007, 0.845, 0.082], [0.006, 0.815, 0.094], [0.005, 0.786, 0.102]], 0.0068, M);
+E('Corps spongieux', 12, 'R', { p: 'Pénis', sex: 'M', col: '#4b84bb' }); t([[0, 0.842, 0.06], [0, 0.838, 0.078], [0, 0.81, 0.09], [0, 0.785, 0.098]], 0.0048);
+E('Gland', 12, 'R', { p: 'Pénis', sex: 'M', col: '#d9898f' }); e([0, 0.775, 0.105], [0.011, 0.012, 0.011]);
+E('Prépuce', 12, 'R', { p: 'Pénis', sex: 'M', col: '#d0957a', sheet: 1 }); sp([0, 0.777, 0.104], [0.0125, 0.014, 0.0125], { th: [0, 1.6], rot: [PI - 0.3, 0, 0] });
+
+// ================= MEMBRE SUPÉRIEUR (gauche, symétrisé) =================
+E('Clavicule', 4, 'S'); t([[0.02, 1.43, 0.072], [0.07, 1.445, 0.068], [0.12, 1.448, 0.03], [0.165, 1.452, -0.0]], 0.0052, M);
+E('Scapula', 4, 'S'); e([0.105, 1.335, -0.1], [0.05, 0.075, 0.006], { rot: [0.15, -0.45, 0.1], m: 1 });
+E('Acromion', 4, 'S', { p: 'Scapula', col: '#e4d8b8' }); e([0.168, 1.452, -0.02], [0.016, 0.005, 0.014], M);
+E('Épine de la scapula', 4, 'S', { p: 'Scapula', col: '#d8cba6' }); t([[0.065, 1.375, -0.115], [0.12, 1.4, -0.1], [0.165, 1.445, -0.03]], 0.0042, M);
+E('Cavité glénoïdale', 4, 'S', { p: 'Scapula', col: '#bfe3e8' }); e([0.155, 1.4, -0.018], [0.003, 0.014, 0.01], { rot: [0, -0.3, 0], m: 1 });
+E('Articulation acromio-claviculaire', 4, 'S', { col: CART }); e([0.163, 1.452, -0.004], [0.005, 0.005, 0.006], M);
+E('Articulation gléno-humérale', 4, 'S', { col: '#bfe3e8', sheet: 1 }); sp([0.168, 1.4, -0.014], [0.03, 0.03, 0.03], { phi: [0.6 * PI, 1.2 * PI], th: [0.2, 2.5], m: 1 });
+E('Muscle deltoïde', 5, 'S'); sp([0.185, 1.398, -0.01], [0.045, 0.065, 0.05], { phi: [0.45 * PI, 1.15 * PI], th: [0.25, 1.55], m: 1 });
+E('Muscle supra-épineux', 5, 'S', { col: '#a63d37' }); f([0.075, 1.405, -0.095], [0.17, 1.43, -0.02], 0.012, 0.009, M);
+E('Muscle infra-épineux', 5, 'S', { col: '#b8483f' }); e([0.115, 1.33, -0.112], [0.042, 0.045, 0.009], { rot: [0.15, -0.45, 0.1], m: 1 });
+E('Muscle petit rond', 5, 'S', { col: '#c25a4e' }); f([0.14, 1.3, -0.11], [0.18, 1.375, -0.04], 0.009, 0.008, M);
+E('Muscle grand rond', 5, 'S', { col: '#a33a34' }); f([0.13, 1.265, -0.11], [0.185, 1.34, -0.02], 0.012, 0.01, M);
+E('Muscle subscapulaire', 5, 'S', { col: '#93362f' }); e([0.1, 1.335, -0.088], [0.042, 0.06, 0.007], { rot: [0.15, -0.45, 0.1], m: 1 });
+E('Humérus', 4, 'S'); e([0.172, 1.4, -0.013], [0.023, 0.024, 0.023], M); c([0.18, 1.385, -0.012], [0.213, 1.115, -0.014], [0.0115, 0.0105], M); e([0.214, 1.108, -0.012], [0.027, 0.012, 0.016], M);
+E('Muscle biceps brachial', 5, 'S', { col: '#c4493f' }); f([0.2, 1.37, 0.018], [0.222, 1.125, 0.02], 0.019, 0.019, M);
+E('Muscle brachial', 5, 'S', { col: '#9c3a33' }); f([0.212, 1.24, 0.004], [0.222, 1.1, 0.006], 0.018, 0.013, M);
+E('Muscle coraco-brachial', 5, 'S', { col: '#b4554a' }); f([0.155, 1.39, 0.02], [0.197, 1.26, 0.004], 0.008, 0.007, M);
+E('Muscle triceps brachial', 5, 'S', { col: '#b0443d' }); f([0.19, 1.385, -0.038], [0.212, 1.115, -0.042], 0.024, 0.021, M);
+E('Coude', 14, 'S'); to([0.217, 1.108, -0.012], 0.041, 0.004, { rot: [PI / 2, 0, 0], sy: 0.85, m: 1 });
+E('Articulation du coude', 4, 'S', { col: '#bfe3e8', sheet: 1 }); sp([0.215, 1.1, -0.012], [0.03, 0.022, 0.024], { m: 1 });
+E('Radius', 4, 'S'); c([0.232, 1.09, -0.002], [0.266, 0.858, 0.02], [0.0062, 0.0095], M);
+E('Ulna', 4, 'S', { col: '#e0d4b4' }); c([0.205, 1.1, -0.026], [0.236, 0.855, 0.004], [0.0085, 0.0055], M);
+E('Olécrane', 4, 'S', { p: 'Ulna', col: '#d6c9a3' }); e([0.205, 1.113, -0.038], [0.01, 0.012, 0.009], M);
+E("Membrane interosseuse de l'avant-bras", 4, 'S', { col: '#d9d2b0', sheet: 1 }); rb([[0.228, 1.06, -0.004], [0.262, 0.88, 0.017]], [[0.21, 1.06, -0.022], [0.238, 0.88, 0.002]], M);
+E('Muscle brachio-radial', 5, 'S', { col: '#c25147' }); f([0.232, 1.18, 0.0], [0.27, 0.885, 0.016], 0.013, 0.013, M);
+E('Muscle rond pronateur', 5, 'S', { col: '#b5463e' }); f([0.205, 1.1, 0.016], [0.245, 1.0, 0.024], 0.0085, 0.008, M);
+E('Muscles fléchisseurs du carpe', 5, 'S', { col: '#b8473f' }); f([0.205, 1.09, 0.008], [0.236, 0.87, 0.018], 0.0085, 0.008, M); f([0.218, 1.08, 0.022], [0.252, 0.87, 0.03], 0.0085, 0.008, M);
+E('Muscles fléchisseurs des doigts', 5, 'S', { col: '#9a3832' }); f([0.214, 1.06, 0.012], [0.248, 0.87, 0.022], 0.013, 0.01, M);
+E('Muscles extenseurs du carpe', 5, 'S', { col: '#b14b42' }); f([0.236, 1.09, -0.02], [0.268, 0.872, 0.002], 0.009, 0.008, M); f([0.228, 1.085, -0.03], [0.26, 0.872, -0.008], 0.008, 0.007, M);
+E('Muscles extenseurs des doigts', 5, 'S', { col: '#a2403a' }); f([0.222, 1.08, -0.036], [0.252, 0.872, -0.012], 0.011, 0.008, M);
+E('Poignet', 14, 'S'); to([0.252, 0.85, 0.012], 0.03, 0.0035, { rot: [PI / 2, 0, 0], sy: 0.6, m: 1 });
+E('Carpe', 4, 'S');
+const CARP = [['Scaphoïde', 0.268, 0.842, 0.016], ['Lunatum', 0.256, 0.843, 0.014], ['Triquetrum', 0.244, 0.842, 0.012], ['Pisiforme', 0.239, 0.84, 0.022], ['Trapèze', 0.274, 0.828, 0.02], ['Trapézoïde', 0.264, 0.828, 0.017], ['Capitatum', 0.254, 0.828, 0.014], ['Hamatum', 0.243, 0.83, 0.012]];
+CARP.forEach(([n, x, y, z], i) => { E(n, 4, 'S', { p: 'Carpe', col: ['#efe6cf', '#e3d6b4', '#d8c9a0', '#f5ecd6', '#e9dcbd', '#ddd0ab', '#efe2c2', '#d2c399'][i] }); e([x, y, z], [0.0058, 0.0055, 0.006], M); });
+// Mains : métacarpes et doigts
+const FING = [ // [x base, z, [prox,mid,dist] longueurs]
+  [0.272, 0.022, [0.04, 0.024, 0.018]], [0.259, 0.02, [0.044, 0.027, 0.02]], [0.246, 0.017, [0.04, 0.025, 0.019]], [0.234, 0.014, [0.032, 0.019, 0.016]]];
+E('Métacarpes', 4, 'S'); for (const [x, z] of FING) c([x - 0.001, 0.821, z], [x, 0.768, z + 0.002], 0.0035, M); c([0.274, 0.826, 0.022], [0.29, 0.793, 0.033], 0.0038, M);
+function fingerSeg(fi, si) { const [x, z, L] = FING[fi]; let y = 0.765; for (let j = 0; j < si; j++) y -= L[j]; return [[x, y - 0.002, z + 0.002], [x + (fi - 1.5) * 0.0015, y - L[si] + 0.002, z + 0.003]]; }
+const TH = [[0.292, 0.789, 0.035], [0.3, 0.763, 0.044], [0.305, 0.744, 0.05]];
+E('Phalanges proximales de la main', 4, 'S'); for (let i = 0; i < 4; i++) { const [a, b] = fingerSeg(i, 0); c(a, b, 0.0034, M); } c(TH[0], TH[1], 0.0036, M);
+E('Phalanges moyennes de la main', 4, 'S', { col: '#e2d6b6' }); for (let i = 0; i < 4; i++) { const [a, b] = fingerSeg(i, 1); c(a, b, 0.003, M); }
+E('Phalanges distales de la main', 4, 'S', { col: '#d6c9a3' }); for (let i = 0; i < 4; i++) { const [a, b] = fingerSeg(i, 2); c(a, b, 0.0026, M); } c(TH[1], [0.305, 0.743, 0.051], 0.003, M);
+E('Paume de la main', 14, 'S'); e([0.254, 0.796, 0.026], [0.026, 0.03, 0.0035], M);
+function fingerSkin(i) { const [x, z, L] = FING[i]; const top = [x, 0.766, z + 0.002], bot = [x + (i - 1.5) * 0.0015, 0.765 - L[0] - L[1] - L[2], z + 0.003]; c(top, bot, 0.0072, M); }
+E('Pouce', 14, 'S'); c([0.288, 0.795, 0.032], [0.305, 0.745, 0.05], 0.0085, M);
+E('Index', 14, 'S'); fingerSkin(0); E('Majeur', 14, 'S'); fingerSkin(1); E('Annulaire', 14, 'S'); fingerSkin(2); E('Auriculaire', 14, 'S'); fingerSkin(3);
+E('Ongles des mains', 13, 'S', { col: '#f6d7cf' }); for (let i = 0; i < 4; i++) { const b = fingerSeg(i, 2)[1]; e([b[0], b[1] + 0.006, b[2] - 0.0065], [0.0045, 0.006, 0.0012], M); } e([0.304, 0.75, 0.042], [0.005, 0.0065, 0.0015], { rot: [0.5, 0, 0], m: 1 });
+
+// ================= MEMBRE INFÉRIEUR (gauche, symétrisé) =================
+E('Articulation de la hanche', 4, 'I', { col: '#bfe3e8', sheet: 1 }); sp([0.09, 0.89, 0.0], [0.03, 0.03, 0.03], { phi: [0.3 * PI, 1.4 * PI], m: 1 });
+E('Ligament ilio-fémoral', 4, 'I', { col: LIG }); f([0.12, 0.955, 0.035], [0.125, 0.86, 0.03], 0.01, 0.004, M);
+E('Fémur', 4, 'I'); c([0.133, 0.855, -0.002], [0.098, 0.51, -0.002], [0.0135, 0.012], M); e([0.096, 0.492, -0.006], [0.035, 0.02, 0.026], M);
+E('Tête du fémur', 4, 'I', { p: 'Fémur', col: '#f4ecd8' }); e([0.09, 0.89, 0.0], [0.023, 0.023, 0.023], M);
+E('Col du fémur', 4, 'I', { p: 'Fémur', col: '#e0d4b2' }); c([0.098, 0.885, 0.0], [0.13, 0.866, -0.004], 0.011, M);
+E('Grand trochanter', 4, 'I', { p: 'Fémur', col: '#d6c9a3' }); e([0.142, 0.875, -0.01], [0.012, 0.016, 0.013], M);
+E('Petit trochanter', 4, 'I', { p: 'Fémur', col: '#d6c9a3' }); e([0.108, 0.838, -0.016], [0.007, 0.008, 0.007], M);
+E('Muscle tenseur du fascia lata', 5, 'I', { col: '#c25147' }); f([0.142, 0.955, 0.035], [0.158, 0.83, 0.005], 0.012, 0.01, M);
+E('Tractus ilio-tibial', 5, 'I', { col: '#e5dccb' }); t([[0.16, 0.83, 0.0], [0.157, 0.68, -0.006], [0.135, 0.48, -0.008]], 0.0045, M);
+E('Muscle quadriceps fémoral', 5, 'I');
+E('Muscle droit fémoral', 5, 'I', { p: 'Muscle quadriceps fémoral', col: '#c84b40' }); f([0.12, 0.87, 0.045], [0.104, 0.53, 0.05], 0.024, 0.02, M);
+E('Muscle vaste latéral', 5, 'I', { p: 'Muscle quadriceps fémoral', col: '#b1433b' }); f([0.148, 0.82, 0.01], [0.128, 0.53, 0.028], 0.025, 0.024, M);
+E('Muscle vaste médial', 5, 'I', { p: 'Muscle quadriceps fémoral', col: '#b84a40' }); f([0.08, 0.72, 0.028], [0.075, 0.515, 0.04], 0.022, 0.02, M);
+E('Muscle vaste intermédiaire', 5, 'I', { p: 'Muscle quadriceps fémoral', col: '#93362f' }); f([0.12, 0.82, 0.018], [0.105, 0.55, 0.022], 0.021, 0.018, M);
+E('Muscle sartorius', 5, 'I', { col: '#cf6155' }); t([[0.122, 0.965, 0.058], [0.1, 0.84, 0.065], [0.06, 0.68, 0.04], [0.058, 0.53, 0.005], [0.07, 0.46, 0.02]], 0.0065, M);
+E('Muscle biceps fémoral', 5, 'I', { col: '#b8483f' }); f([0.1, 0.84, -0.052], [0.132, 0.515, -0.03], 0.019, 0.018, M);
+E('Muscle semi-tendineux', 5, 'I', { col: '#c25a4e' }); f([0.085, 0.84, -0.058], [0.068, 0.525, -0.036], 0.015, 0.014, M);
+E('Muscle semi-membraneux', 5, 'I', { col: '#a03b35' }); f([0.08, 0.8, -0.045], [0.064, 0.515, -0.03], 0.017, 0.015, M);
+E('Muscle grand adducteur', 5, 'I', { col: '#9a3832' }); f([0.05, 0.84, -0.028], [0.082, 0.55, -0.01], 0.024, 0.019, M);
+E('Muscle long adducteur', 5, 'I', { col: '#c4594d' }); f([0.028, 0.872, 0.042], [0.1, 0.68, 0.02], 0.014, 0.012, M);
+E('Muscle court adducteur', 5, 'I', { col: '#a8443c' }); f([0.035, 0.862, 0.026], [0.09, 0.76, 0.01], 0.011, 0.01, M);
+E('Muscle gracile', 5, 'I', { col: '#cf6a5c' }); f([0.022, 0.862, 0.012], [0.058, 0.5, -0.012], 0.0075, 0.007, M);
+E('Muscle pectiné', 5, 'I', { col: '#b85549' }); f([0.048, 0.882, 0.042], [0.098, 0.83, 0.02], 0.0095, 0.008, M);
+E('Genou', 14, 'I'); to([0.095, 0.49, 0.0], 0.06, 0.005, { rot: [PI / 2, 0, 0], sy: 0.82, m: 1 });
+E('Patella', 4, 'I'); e([0.094, 0.493, 0.048], [0.02, 0.024, 0.009], M);
+E('Ligament patellaire', 4, 'I', { col: LIG }); f([0.093, 0.472, 0.05], [0.092, 0.432, 0.033], 0.0065, 0.0028, M);
+E('Ménisque médial', 4, 'I', { col: CART }); to([0.077, 0.477, -0.002], 0.0135, 0.0032, { rot: [PI / 2, 0, 0.6 * PI], arc: 1.5 * PI, m: 1 });
+E('Ménisque latéral', 4, 'I', { col: '#a8d6dd' }); to([0.113, 0.477, -0.002], 0.012, 0.0032, { rot: [PI / 2, 0, -0.4 * PI], arc: 1.6 * PI, m: 1 });
+E('Ligament croisé antérieur', 4, 'I', { col: LIG }); c([0.103, 0.494, -0.014], [0.09, 0.476, 0.01], 0.0028, M);
+E('Ligament croisé postérieur', 4, 'I', { col: '#cfc595' }); c([0.087, 0.494, 0.006], [0.096, 0.474, -0.02], 0.0028, M);
+E('Ligament collatéral tibial', 4, 'I', { col: LIG }); c([0.062, 0.52, -0.004], [0.066, 0.44, 0.0], 0.0028, M);
+E('Ligament collatéral fibulaire', 4, 'I', { col: '#cfc595' }); c([0.131, 0.52, -0.01], [0.13, 0.455, -0.016], 0.0024, M);
+E('Tibia', 4, 'I'); e([0.094, 0.468, -0.002], [0.034, 0.01, 0.026], M); c([0.092, 0.46, 0.0], [0.084, 0.085, 0.0], [0.016, 0.012], M);
+E('Tubérosité tibiale', 4, 'I', { p: 'Tibia', col: '#d6c9a3' }); e([0.092, 0.432, 0.026], [0.008, 0.009, 0.005], M);
+E('Malléole médiale', 4, 'I', { p: 'Tibia', col: '#d6c9a3' }); e([0.068, 0.074, 0.0], [0.007, 0.012, 0.009], M);
+E('Fibula', 4, 'I', { col: '#e0d4b4' }); c([0.126, 0.455, -0.018], [0.122, 0.08, -0.014], [0.0075, 0.0068], M);
+E('Malléole latérale', 4, 'I', { p: 'Fibula', col: '#d2c399' }); e([0.124, 0.066, -0.012], [0.007, 0.014, 0.008], M);
+E('Membrane interosseuse de la jambe', 4, 'I', { col: '#d9d2b0', sheet: 1 }); rb([[0.108, 0.43, -0.004], [0.1, 0.12, -0.004]], [[0.12, 0.43, -0.016], [0.116, 0.12, -0.013]], M);
+E('Muscle gastrocnémien', 5, 'I', { col: '#c4493f' }); f([0.074, 0.47, -0.04], [0.086, 0.25, -0.05], 0.021, 0.02, M); f([0.114, 0.47, -0.04], [0.104, 0.26, -0.048], 0.019, 0.018, M);
+E('Muscle soléaire', 5, 'I', { col: '#99372f' }); f([0.098, 0.41, -0.035], [0.09, 0.13, -0.038], 0.027, 0.015, M);
+E('Tendon calcanéen', 5, 'I', { col: '#efe6d0' }); c([0.09, 0.16, -0.046], [0.088, 0.042, -0.056], 0.0045, M);
+E('Muscle tibial antérieur', 5, 'I', { col: '#c25147' }); f([0.108, 0.44, 0.022], [0.092, 0.12, 0.028], 0.012, 0.011, M);
+E('Muscle long extenseur des orteils', 5, 'I', { col: '#b14b42' }); f([0.12, 0.43, 0.012], [0.11, 0.12, 0.028], 0.009, 0.008, M);
+E('Muscle long fibulaire', 5, 'I', { col: '#b8473f' }); f([0.135, 0.44, -0.012], [0.13, 0.14, -0.022], 0.0095, 0.009, M);
+E('Muscle court fibulaire', 5, 'I', { col: '#a03b35' }); f([0.13, 0.3, -0.017], [0.125, 0.1, -0.026], 0.0075, 0.007, M);
+E('Cheville', 14, 'I'); to([0.094, 0.072, -0.004], 0.036, 0.004, { rot: [PI / 2, 0, 0], sy: 1.2, m: 1 });
+E('Tarse', 4, 'I');
+E('Talus', 4, 'I', { p: 'Tarse', col: '#efe6cf' }); e([0.092, 0.058, 0.004], [0.017, 0.012, 0.02], M);
+E('Calcanéus', 4, 'I', { p: 'Tarse', col: '#e3d6b4' }); e([0.094, 0.03, -0.028], [0.017, 0.02, 0.034], { rot: [-0.2, 0, 0], m: 1 });
+E('Os naviculaire', 4, 'I', { p: 'Tarse', col: '#d8c9a0' }); e([0.08, 0.05, 0.034], [0.014, 0.01, 0.0075], M);
+E('Os cuboïde', 4, 'I', { p: 'Tarse', col: '#f5ecd6' }); e([0.112, 0.03, 0.03], [0.01, 0.01, 0.014], M);
+E('Os cunéiformes', 4, 'I', { p: 'Tarse', col: '#ddd0ab' }); for (const x of [0.068, 0.08, 0.093]) e([x, 0.044, 0.053], [0.0055, 0.011, 0.011], M);
+const TOES = [[0.066, 0.017, [0.026, 0, 0.022], 0.006], [0.082, 0.014, [0.02, 0.012, 0.009], 0.0042], [0.095, 0.012, [0.018, 0.011, 0.008], 0.004], [0.107, 0.011, [0.016, 0.01, 0.008], 0.0038], [0.118, 0.01, [0.014, 0.009, 0.007], 0.0036]];
+const MTZ = [0.13, 0.142, 0.138, 0.132, 0.124];
+E('Métatarses', 4, 'I'); TOES.forEach(([x, y, , r], i) => c([x + (i - 2) * -0.002, 0.04, 0.065], [x, y, MTZ[i]], r * 0.9, M));
+function toeSeg(i, s) { const [x, y, L, r] = TOES[i]; let z = MTZ[i] + 0.002; for (let j = 0; j < s; j++) z += L[j]; return [[x, y, z], [x, y - 0.002, z + L[s] - 0.002], r]; }
+E('Phalanges proximales du pied', 4, 'I'); for (let i = 0; i < 5; i++) { const [a, b, r] = toeSeg(i, 0); c(a, b, r * 0.75, M); }
+E('Phalanges moyennes du pied', 4, 'I', { col: '#e2d6b6' }); for (let i = 1; i < 5; i++) { const [a, b, r] = toeSeg(i, 1); c(a, b, r * 0.65, M); }
+E('Phalanges distales du pied', 4, 'I', { col: '#d6c9a3' }); for (let i = 0; i < 5; i++) { const [a, b, r] = toeSeg(i, 2); c(a, b, r * 0.6, M); }
+E('Voûte plantaire', 14, 'I'); e([0.074, 0.012, 0.055], [0.014, 0.008, 0.045], M);
+E('Plante du pied', 14, 'I'); e([0.094, 0.0025, 0.06], [0.036, 0.0025, 0.11], M);
+E('Talon', 14, 'I'); e([0.094, 0.03, -0.064], [0.022, 0.024, 0.009], M);
+E('Hallux', 14, 'I'); c([0.066, 0.017, 0.14], [0.066, 0.015, 0.19], 0.0105, M);
+E('Orteils', 14, 'I'); for (let i = 1; i < 5; i++) { const [a] = toeSeg(i, 0); const [, b] = toeSeg(i, 2); c(a, b, TOES[i][3] * 1.6, M); }
+E('Ongles des pieds', 13, 'I', { col: '#f6d7cf' }); for (let i = 0; i < 5; i++) { const [, b, r] = toeSeg(i, 2); e([b[0], b[1] + r * 1.4, b[2] - 0.004], [r * 1.1, r * 0.25, r * 1.2], M); }
+
+// ================= TÉGUMENT =================
+E('Peau', 13, 'TRSI', { sheet: 1 });
+e(HEAD.p, HEAD.s); cy([0, 1.505, -0.008], 0.056, 0.11, { open: 1 }); e([0, 1.27, 0.0], [0.168, 0.21, 0.115]); e([0, 0.985, 0.0], [0.152, 0.17, 0.108]);
+e([0.178, 1.405, -0.012], [0.05, 0.055, 0.052], M); f([0.185, 1.42, -0.01], [0.215, 1.1, -0.012], 0.044, 0.046, M); f([0.215, 1.12, -0.01], [0.255, 0.85, 0.012], 0.036, 0.032, M); e([0.255, 0.8, 0.014], [0.032, 0.042, 0.0125], M);
+f([0.098, 0.95, 0.0], [0.095, 0.48, 0.0], 0.088, 0.09, M); f([0.095, 0.5, -0.005], [0.09, 0.065, -0.01], 0.055, 0.06, M); e([0.094, 0.028, 0.055], [0.04, 0.03, 0.12], M);
+e([0.088, 1.255, 0.085], [0.06, 0.055, 0.052], { m: 1, sex: 'F' });
+E('Poils', 13, 'TRSI', { col: HAIR }); for (const [x, y] of [[-0.02, 1.06], [-0.008, 1.04], [0.01, 1.065], [0.022, 1.045]]) c([x, y, 0.11], [x + 0.003, y + 0.006, 0.132], 0.0007);
+E('Glandes sudoripares', 13, 'TRSI', { col: '#7ec8f0' }); for (const [x, y] of [[-0.018, 1.035], [0.0, 1.055], [0.018, 1.03]]) { to([x, y, 0.1055], 0.0025, 0.0009, { rot: [0.4, 0.3, 0] }); c([x, y + 0.002, 0.107], [x, y + 0.002, 0.123], 0.0005); }
+E('Glandes sébacées', 13, 'TRSI', { col: '#f0e070' }); for (const [x, y] of [[-0.019, 1.062], [0.0115, 1.067], [0.024, 1.047]]) e([x + 0.003, y, 0.116], [0.0022, 0.0022, 0.0022]);
+
+// ================= VAISSEAUX DES MEMBRES ET DU BASSIN =================
+E('Artères sous-clavières', 6, 'RS', { col: ART }); t([[0.02, 1.37, 0.0], [0.04, 1.42, 0.005], [0.09, 1.43, 0.004], [0.13, 1.41, 0.0]], 0.0042); t([[-0.018, 1.42, 0.03], [-0.05, 1.435, 0.012], [-0.09, 1.43, 0.004], [-0.13, 1.41, 0.0]], 0.0042);
+E('Artères axillaires', 6, 'S', { col: '#e5474f' }); t([[0.13, 1.41, 0.0], [0.16, 1.385, 0.004], [0.18, 1.355, 0.008]], 0.0038, M);
+E('Artères brachiales', 6, 'S', { col: '#d9363e' }); t([[0.18, 1.355, 0.008], [0.195, 1.24, 0.016], [0.208, 1.12, 0.022]], 0.0034, M);
+E('Artères radiales', 6, 'S', { col: '#e23b44' }); t([[0.208, 1.12, 0.022], [0.23, 1.04, 0.026], [0.262, 0.875, 0.028], [0.268, 0.835, 0.026]], 0.0022, M);
+E('Artères ulnaires', 6, 'S', { col: '#cf2f37' }); t([[0.208, 1.12, 0.022], [0.212, 1.04, 0.026], [0.232, 0.875, 0.026], [0.238, 0.835, 0.026]], 0.0022, M);
+E('Arcades palmaires', 6, 'S', { col: '#ff5a5f' }); t([[0.238, 0.835, 0.026], [0.24, 0.805, 0.029], [0.256, 0.796, 0.03], [0.272, 0.81, 0.027]], 0.0016, M); t([[0.268, 0.835, 0.024], [0.262, 0.818, 0.022], [0.248, 0.815, 0.022], [0.238, 0.822, 0.022]], 0.0014, M);
+E('Artères iliaques communes', 6, 'R', { col: ART }); t([[0.005, 0.985, -0.028], [0.025, 0.955, -0.02], [0.045, 0.93, -0.015]], 0.0055, M);
+E('Artères iliaques internes', 6, 'R', { col: '#cf2f37' }); t([[0.045, 0.93, -0.015], [0.045, 0.9, -0.035], [0.035, 0.875, -0.04]], 0.0035, M);
+E('Artères iliaques externes', 6, 'R', { col: '#e5474f' }); t([[0.045, 0.93, -0.015], [0.065, 0.9, 0.01], [0.085, 0.87, 0.04]], 0.0045, M);
+E('Artères fémorales', 6, 'I', { col: ART }); t([[0.085, 0.87, 0.04], [0.085, 0.78, 0.035], [0.075, 0.66, 0.015], [0.082, 0.56, -0.025]], 0.0042, M);
+E('Artères poplitées', 6, 'I', { col: '#d9363e' }); t([[0.082, 0.56, -0.025], [0.092, 0.5, -0.035], [0.096, 0.45, -0.03]], 0.0038, M);
+E('Artères tibiales antérieures', 6, 'I', { col: '#e23b44' }); t([[0.096, 0.45, -0.03], [0.108, 0.42, -0.002], [0.104, 0.25, 0.006], [0.094, 0.09, 0.018]], 0.0022, M);
+E('Artères tibiales postérieures', 6, 'I', { col: '#cf2f37' }); t([[0.096, 0.45, -0.03], [0.09, 0.3, -0.026], [0.074, 0.12, -0.02], [0.07, 0.06, -0.008]], 0.0024, M);
+E('Artères dorsales du pied', 6, 'I', { col: '#ff5a5f' }); t([[0.094, 0.09, 0.018], [0.088, 0.06, 0.04], [0.078, 0.042, 0.075], [0.072, 0.032, 0.1]], 0.0018, M);
+E('Veines sous-clavières', 6, 'RS', { col: VEI }); t([[0.13, 1.405, 0.012], [0.08, 1.425, 0.022], [0.03, 1.423, 0.026]], 0.0048, M);
+E('Veines axillaires', 6, 'S', { col: '#2f58c8' }); t([[0.182, 1.35, 0.014], [0.16, 1.38, 0.012], [0.13, 1.405, 0.012]], 0.0045, M);
+E('Veines brachiales', 6, 'S', { col: '#4a70dc' }); t([[0.21, 1.12, 0.026], [0.197, 1.24, 0.021], [0.182, 1.35, 0.014]], 0.0026, M);
+E('Veines céphaliques', 6, 'S', { col: '#5a85e8' }); t([[0.27, 0.85, 0.02], [0.255, 1.0, 0.03], [0.235, 1.12, 0.035], [0.225, 1.3, 0.035], [0.175, 1.43, 0.04], [0.135, 1.41, 0.015]], 0.0024, M);
+E('Veines basiliques', 6, 'S', { col: '#3e66d8' }); t([[0.238, 0.85, 0.015], [0.22, 1.0, 0.025], [0.205, 1.11, 0.03], [0.196, 1.22, 0.025], [0.19, 1.3, 0.016]], 0.0024, M);
+E('Veines iliaques communes', 6, 'R', { col: VEI }); t([[-0.018, 0.985, -0.018], [0.0, 0.96, -0.02], [0.035, 0.93, -0.008]], 0.0058); t([[-0.018, 0.985, -0.018], [-0.03, 0.95, -0.012], [-0.04, 0.93, -0.008]], 0.0058);
+E('Veines iliaques internes', 6, 'R', { col: '#2f58c8' }); t([[0.038, 0.93, -0.008], [0.04, 0.9, -0.03], [0.03, 0.875, -0.035]], 0.0038, M);
+E('Veines iliaques externes', 6, 'R', { col: '#4a70dc' }); t([[0.038, 0.93, -0.008], [0.058, 0.9, 0.012], [0.077, 0.87, 0.04]], 0.0048, M);
+E('Veines fémorales', 6, 'I', { col: VEI }); t([[0.077, 0.87, 0.04], [0.078, 0.78, 0.032], [0.07, 0.66, 0.01], [0.077, 0.56, -0.03]], 0.0045, M);
+E('Veines poplitées', 6, 'I', { col: '#2f58c8' }); t([[0.077, 0.56, -0.03], [0.086, 0.5, -0.042], [0.09, 0.45, -0.036]], 0.004, M);
+E('Veines tibiales', 6, 'I', { col: '#4a70dc' }); t([[0.09, 0.45, -0.036], [0.084, 0.3, -0.03], [0.07, 0.12, -0.024], [0.066, 0.06, -0.012]], 0.0022, M); t([[0.09, 0.45, -0.036], [0.112, 0.42, -0.006], [0.108, 0.25, 0.002], [0.098, 0.09, 0.014]], 0.002, M);
+E('Veines grandes saphènes', 6, 'I', { col: '#6a90f0' }); t([[0.06, 0.07, 0.025], [0.062, 0.25, 0.02], [0.052, 0.47, -0.02], [0.05, 0.68, 0.035], [0.075, 0.86, 0.062], [0.077, 0.87, 0.045]], 0.0024, M);
+E('Veines petites saphènes', 6, 'I', { col: '#5a85e8' }); t([[0.122, 0.05, -0.03], [0.1, 0.2, -0.07], [0.095, 0.35, -0.068], [0.09, 0.48, -0.045]], 0.002, M);
+// Lymphatique
+E('Vaisseaux lymphatiques', 7, 'TRSI', { col: LYM });
+t([[0.255, 0.8, 0.03], [0.245, 0.95, 0.03], [0.22, 1.12, 0.035], [0.19, 1.27, 0.02], [0.15, 1.33, 0.0]], 0.0012, M); t([[0.07, 0.02, 0.09], [0.07, 0.2, 0.03], [0.06, 0.47, -0.01], [0.065, 0.7, 0.045], [0.07, 0.865, 0.07]], 0.0012, M);
+t([[0.07, 0.865, 0.07], [0.05, 0.93, 0.0], [0.01, 1.0, -0.035]], 0.0012, M); t([[0.05, 1.6, 0.02], [0.045, 1.53, 0.03], [0.04, 1.46, 0.02], [0.03, 1.43, 0.02]], 0.0012, M);
+E('Ganglions lymphatiques cervicaux', 7, 'T'); { const R = rng(3); for (let i = 0; i < 7; i++) e([0.04 + R() * 0.012, 1.59 - i * 0.022, 0.022 + R() * 0.012], [0.0035, 0.0045, 0.0035], M); }
+E('Ganglions lymphatiques axillaires', 7, 'S'); { const R = rng(4); for (let i = 0; i < 7; i++) e([0.14 + R() * 0.03, 1.29 + R() * 0.06, -0.01 + R() * 0.03], [0.0045, 0.005, 0.0045], M); }
+E('Ganglions lymphatiques inguinaux', 7, 'I'); { const R = rng(5); for (let i = 0; i < 6; i++) e([0.05 + R() * 0.04, 0.84 + R() * 0.04, 0.06 + R() * 0.015], [0.0045, 0.0038, 0.0035], M); }
+E('Canal thoracique', 7, 'R', { col: '#4fbf48' }); t([[0.0, 1.01, -0.04], [0.002, 1.15, -0.052], [0.005, 1.3, -0.05], [0.02, 1.41, -0.02], [0.03, 1.425, 0.018]], 0.0018);
+E('Citerne du chyle', 7, 'R', { col: '#8fe07f' }); e([0.0, 1.0, -0.038], [0.005, 0.013, 0.0045]);
+// Nerfs périphériques
+E('Plexus cervical', 1, 'T', { col: NER }); for (let i = 0; i < 4; i++) { const y = 1.555 - i * 0.018; t([[0.012, y, zb(y) - 0.02], [0.03, y - 0.005, -0.012], [0.05, y - 0.02 + i * 0.004, 0.005]], 0.0011, M); }
+E('Plexus brachial', 1, 'S', { col: NER }); for (let i = 0; i < 5; i++) { const y = 1.5 - i * 0.017; t([[0.012, y, zb(y) - 0.02], [0.05, y - 0.02 + i * 0.006, -0.012], [0.1, 1.415, -0.004], [0.14, 1.392, 0.0]], 0.0018, M); }
+E('Nerf musculo-cutané', 1, 'S', { col: NER }); t([[0.15, 1.385, 0.005], [0.18, 1.31, 0.012], [0.21, 1.2, 0.012], [0.238, 1.1, 0.012], [0.26, 0.95, 0.02]], 0.0014, M);
+E('Nerf axillaire', 1, 'S', { col: NER }); t([[0.145, 1.385, -0.005], [0.17, 1.36, -0.035], [0.19, 1.37, -0.03], [0.2, 1.38, -0.01]], 0.0016, M);
+E('Nerf médian', 1, 'S', { col: NER }); t([[0.145, 1.39, 0.004], [0.185, 1.3, 0.02], [0.205, 1.12, 0.026], [0.236, 1.0, 0.024], [0.252, 0.86, 0.03], [0.256, 0.8, 0.032]], 0.0018, M);
+E('Nerf ulnaire', 1, 'S', { col: NER }); t([[0.145, 1.385, 0.0], [0.18, 1.28, -0.01], [0.196, 1.13, -0.03], [0.212, 1.04, 0.012], [0.234, 0.87, 0.024], [0.238, 0.8, 0.026]], 0.0016, M);
+E('Nerf radial', 1, 'S', { col: NER }); t([[0.145, 1.385, -0.008], [0.175, 1.3, -0.04], [0.205, 1.22, -0.03], [0.226, 1.12, 0.004], [0.248, 1.0, 0.006], [0.264, 0.88, 0.004]], 0.0017, M);
+E('Plexus lombaire', 1, 'R', { col: NER }); for (let i = 0; i < 4; i++) { const y = 1.13 - i * 0.033; t([[0.012, y, zb(y) - 0.018], [0.03, y - 0.03, -0.035], [0.048, y - 0.07, -0.025]], 0.0013, M); }
+E('Nerf fémoral', 1, 'I', { col: NER }); t([[0.048, 1.0, -0.028], [0.07, 0.93, 0.0], [0.092, 0.87, 0.045], [0.095, 0.8, 0.048], [0.085, 0.72, 0.04]], 0.0022, M);
+E('Nerf obturateur', 1, 'I', { col: NER }); t([[0.038, 0.995, -0.028], [0.048, 0.93, -0.01], [0.055, 0.89, 0.02], [0.062, 0.83, 0.022], [0.07, 0.76, 0.015]], 0.0016, M);
+E('Plexus sacral', 1, 'R', { col: NER }); for (let i = 0; i < 4; i++) { const y = 0.955 - i * 0.02; t([[0.015, y, zb(y) + 0.004], [0.035, y - 0.02, -0.06], [0.06, 0.87, -0.065]], 0.0016, M); }
+E('Nerf sciatique', 1, 'I', { col: NER }); t([[0.06, 0.87, -0.065], [0.1, 0.84, -0.068], [0.103, 0.72, -0.052], [0.1, 0.56, -0.04]], 0.0038, M);
+E('Nerf tibial', 1, 'I', { col: NER }); t([[0.1, 0.56, -0.04], [0.094, 0.47, -0.042], [0.088, 0.3, -0.032], [0.072, 0.12, -0.024], [0.07, 0.05, -0.005]], 0.0026, M);
+E('Nerf fibulaire commun', 1, 'I', { col: NER }); t([[0.1, 0.56, -0.04], [0.122, 0.5, -0.036], [0.134, 0.455, -0.026], [0.138, 0.435, -0.004]], 0.002, M);
+
+// Surface du corps : peau et repères externes réunis en une seule catégorie (même couleur)
+CATS[13] = { n: 'Surface du corps (peau et repères)', col: '#e9b893' };
+for (const e of EL) if (e.cat === 14) e.cat = 13;
+// éléments quasi invisibles à l'œil nu : retirés
+{ const DROP = new Set(['Glandes sudoripares', 'Glandes sébacées', 'Bronchioles']); for (let i = EL.length - 1; i >= 0; i--) if (DROP.has(EL[i].n)) EL.splice(i, 1); }
+const ANAT = { CATS, REGIONS, EL };
+if (typeof module !== 'undefined') module.exports = ANAT;
+
+window.MANI = {"nip":[[0.11048,1.27934,0.12174],[-0.11048,1.27934,0.12174]],"lo":[-0.345044,-0.005382,-0.153344],"span":[0.690081,1.75359,0.303991],"pieces":[{"el":"Corps calleux","nv":608,"nt":1212},{"el":"Lobe frontal","nv":2012,"nt":5015,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral gauche"]},{"el":"Lobe frontal","nv":2005,"nt":5015,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral droit"]},{"el":"Lobe pari\u00e9tal","nv":952,"nt":2228,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral gauche"]},{"el":"Lobe pari\u00e9tal","nv":947,"nt":2228,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral droit"]},{"el":"Lobe temporal","nv":1113,"nt":2483,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral gauche"]},{"el":"Lobe temporal","nv":1111,"nt":2484,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral droit"]},{"el":"Lobe occipital","nv":899,"nt":2067,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral gauche"]},{"el":"Lobe occipital","nv":900,"nt":2067,"tags":["H\u00e9misph\u00e8re c\u00e9r\u00e9bral droit"]},{"el":"Thalamus","nv":288,"nt":568},{"el":"Hypothalamus","nv":695,"nt":1374},{"el":"Hypophyse","nv":250,"nt":496},{"el":"\u00c9piphyse","nv":146,"nt":288},{"el":"Cervelet","nv":9823,"nt":19482},{"el":"M\u00e9senc\u00e9phale","nv":2430,"nt":4929},{"el":"Pont","nv":2143,"nt":4316},{"el":"Bulbe rachidien","nv":1800,"nt":3580},{"el":"Dure-m\u00e8re","nv":4420,"nt":8504},{"el":"Nerf olfactif","nv":4651,"nt":9122},{"el":"Nerf optique","nv":757,"nt":1506},{"el":"Nerf trijumeau","nv":6979,"nt":13826},{"el":"Nerf facial","nv":4903,"nt":9756},{"el":"Nerf vestibulocochl\u00e9aire","nv":1712,"nt":3430},{"el":"Nerf vague","nv":5086,"nt":10084},{"el":"Moelle \u00e9pini\u00e8re","nv":5889,"nt":11763},{"el":"Queue de cheval","nv":1700,"nt":3193},{"el":"Os frontal","nv":1020,"nt":2038},{"el":"Os pari\u00e9tal","nv":1586,"nt":3164},{"el":"Os temporal","nv":2795,"nt":5568},{"el":"Os occipital","nv":970,"nt":1973},{"el":"Os sph\u00e9no\u00efde","nv":955,"nt":1939},{"el":"Os ethmo\u00efde","nv":1160,"nt":3567},{"el":"Os nasal","nv":122,"nt":270},{"el":"Os zygomatique","nv":445,"nt":882},{"el":"Os lacrymal","nv":237,"nt":466},{"el":"Vomer","nv":210,"nt":416},{"el":"Maxillaire","nv":1466,"nt":2952},{"el":"Mandibule","nv":2014,"nt":4055},{"el":"Os hyo\u00efde","nv":258,"nt":512},{"el":"Articulation temporo-mandibulaire","nv":651,"nt":1290},{"el":"Sinus frontaux","nv":294,"nt":566},{"el":"Muscle frontal","nv":1408,"nt":2812,"ten":1},{"el":"Muscle orbiculaire de l'\u0153il","nv":880,"nt":1760},{"el":"Muscle grand zygomatique","nv":299,"nt":590,"ten":1},{"el":"Muscle petit zygomatique","nv":187,"nt":366,"ten":1},{"el":"Muscle buccinateur","nv":325,"nt":642},{"el":"Muscle orbiculaire de la bouche","nv":581,"nt":1156},{"el":"Muscle mass\u00e9ter","nv":705,"nt":1396,"ten":1},{"el":"Muscle temporal","nv":2174,"nt":4346,"ten":1},{"el":"Muscle pt\u00e9rygo\u00efdien m\u00e9dial","nv":206,"nt":408},{"el":"Muscle pt\u00e9rygo\u00efdien lat\u00e9ral","nv":229,"nt":442},{"el":"Cheveux","nv":2757,"nt":5516,"col":"#4a3223"},{"el":"Front","nv":131,"nt":221,"ov":1},{"el":"Tempes","nv":135,"nt":219,"ov":1},{"el":"Sourcils","nv":301,"nt":596,"col":"#4a3223"},{"el":"Cils","nv":241,"nt":474,"col":"#4a3223"},{"el":"Paupi\u00e8res","nv":141,"nt":266},{"el":"Glandes lacrymales","nv":565,"nt":1122},{"el":"Scl\u00e8re","nv":1135,"nt":2233},{"el":"Corn\u00e9e","nv":768,"nt":1528},{"el":"Iris","nv":886,"nt":1772},{"el":"Cristallin","nv":513,"nt":1018},{"el":"Corps vitr\u00e9","nv":1328,"nt":2648},{"el":"R\u00e9tine","nv":1489,"nt":2970},{"el":"Pavillon de l'oreille","nv":634,"nt":1209},{"el":"Tympan","nv":507,"nt":1006},{"el":"Marteau","nv":1007,"nt":2008},{"el":"Enclume","nv":733,"nt":1458},{"el":"\u00c9trier","nv":1048,"nt":2096},{"el":"Trompe d'Eustache","nv":770,"nt":1532},{"el":"Cochl\u00e9e","nv":1480,"nt":2920},{"el":"Vestibule","nv":1903,"nt":3780},{"el":"Nez","nv":361,"nt":673,"col":"#e3a88f","ov":1},{"el":"Fosses nasales","nv":1202,"nt":2443},{"el":"Cloison nasale","nv":112,"nt":220},{"el":"Cornets nasaux","nv":198,"nt":396},{"el":"Joues","nv":152,"nt":239,"ov":1},{"el":"Menton","nv":99,"nt":152,"ov":1},{"el":"Gencives","nv":2509,"nt":5006},{"el":"Incisives","nv":1225,"nt":2418},{"el":"Canines","nv":785,"nt":1554},{"el":"Pr\u00e9molaires","nv":1378,"nt":2724},{"el":"Molaires","nv":2185,"nt":4322},{"el":"Langue","nv":154,"nt":304},{"el":"Glandes parotides","nv":866,"nt":1694},{"el":"Glandes submandibulaires","nv":512,"nt":991},{"el":"Glandes sublinguales","nv":150,"nt":292},{"el":"Palais mou","nv":580,"nt":1156},{"el":"Luette","nv":284,"nt":564},{"el":"Amygdales palatines","nv":114,"nt":220},{"el":"Nasopharynx","nv":348,"nt":692},{"el":"Oropharynx","nv":428,"nt":852},{"el":"Laryngopharynx","nv":417,"nt":834},{"el":"\u00c9piglotte","nv":493,"nt":1062},{"el":"Cartilage thyro\u00efde","nv":666,"nt":1328},{"el":"Cartilage crico\u00efde","nv":336,"nt":672},{"el":"Glande thyro\u00efde","nv":435,"nt":866},{"el":"Glandes parathyro\u00efdes","nv":130,"nt":244},{"el":"Muscle platysma","nv":1528,"nt":3060,"ten":1},{"el":"Muscle sterno-cl\u00e9ido-masto\u00efdien","nv":1235,"nt":2462,"ten":1},{"el":"Muscles scal\u00e8nes","nv":1211,"nt":2398},{"el":"Muscle trap\u00e8ze","nv":2804,"nt":5644,"ten":1},{"el":"Atlas","nv":374,"nt":756},{"el":"Axis","nv":394,"nt":796},{"el":"Vert\u00e8bres cervicales","nv":1333,"nt":2706},{"el":"Art\u00e8res carotides communes","nv":200,"nt":354},{"el":"Art\u00e8res carotides internes","nv":415,"nt":804},{"el":"Art\u00e8res carotides externes","nv":292,"nt":540},{"el":"Art\u00e8res vert\u00e9brales","nv":621,"nt":1216},{"el":"Veines jugulaires internes","nv":476,"nt":926},{"el":"Veines jugulaires externes","nv":318,"nt":608},{"el":"Thymus","nv":1762,"nt":3516},{"el":"\u0152sophage","nv":1817,"nt":3634},{"el":"Manubrium sternal","nv":443,"nt":882},{"el":"Corps du sternum","nv":662,"nt":1320},{"el":"Processus xipho\u00efde","nv":191,"nt":383},{"el":"C\u00f4tes vraies","nv":7906,"nt":15756},{"el":"C\u00f4tes fausses","nv":4101,"nt":8178},{"el":"C\u00f4tes flottantes","nv":1803,"nt":3590},{"el":"Cartilages costaux","nv":7364,"nt":14648},{"el":"Vert\u00e8bres thoraciques","nv":2729,"nt":5465},{"el":"Disques intervert\u00e9braux","nv":5747,"nt":11322},{"el":"Muscle grand pectoral","nv":1363,"nt":2702,"ten":1},{"el":"Muscle petit pectoral","nv":1075,"nt":2140},{"el":"Muscle dentel\u00e9 ant\u00e9rieur","nv":4389,"nt":8772},{"el":"Muscles intercostaux externes","nv":7321,"nt":14516},{"el":"Muscles intercostaux internes","nv":11204,"nt":22232},{"el":"Muscle grand dorsal","nv":3875,"nt":7762,"ten":1},{"el":"Muscles rhombo\u00efdes","nv":1478,"nt":2968,"ten":1},{"el":"Muscles \u00e9recteurs du rachis","nv":6275,"nt":12462,"ten":1},{"el":"Lobe sup\u00e9rieur droit","nv":1032,"nt":2033},{"el":"Lobe moyen droit","nv":984,"nt":1959},{"el":"Lobe inf\u00e9rieur droit","nv":1090,"nt":2175},{"el":"Lobe sup\u00e9rieur gauche","nv":1182,"nt":2342},{"el":"Lobe inf\u00e9rieur gauche","nv":1172,"nt":2335},{"el":"Bronches principales","nv":206,"nt":367},{"el":"Bronches lobaires","nv":684,"nt":1221},{"el":"Bronches segmentaires","nv":6808,"nt":12321},{"el":"Pl\u00e8vre visc\u00e9rale","nv":8198,"nt":16364,"sheet":1},{"el":"Oreillette droite","nv":1201,"nt":2343},{"el":"Oreillette gauche","nv":376,"nt":732},{"el":"Ventricule droit","nv":1209,"nt":2313},{"el":"Ventricule gauche","nv":1213,"nt":2307},{"el":"Valve tricuspide","nv":988,"nt":2032},{"el":"Valve pulmonaire","nv":488,"nt":964},{"el":"Valve mitrale","nv":479,"nt":1002},{"el":"Valve aortique","nv":192,"nt":372},{"el":"Cordages tendineux","nv":369,"nt":722},{"el":"Art\u00e8res coronaires","nv":3353,"nt":6320},{"el":"Sinus coronaire","nv":2220,"nt":4211},{"el":"Aorte ascendante","nv":130,"nt":236},{"el":"Crosse aortique","nv":130,"nt":236},{"el":"Aorte thoracique","nv":120,"nt":219},{"el":"Tronc art\u00e9riel brachioc\u00e9phalique","nv":130,"nt":236},{"el":"Tronc pulmonaire","nv":162,"nt":261},{"el":"Art\u00e8re pulmonaire droite","nv":2275,"nt":3912},{"el":"Art\u00e8re pulmonaire gauche","nv":2360,"nt":4191},{"el":"Veines pulmonaires","nv":3937,"nt":6893},{"el":"Veine cave sup\u00e9rieure","nv":71,"nt":118},{"el":"Veine cave inf\u00e9rieure","nv":158,"nt":272},{"el":"Veine azygos","nv":842,"nt":1643},{"el":"Diaphragme","nv":3575,"nt":7154,"ten":1},{"el":"Lobe droit du foie","nv":1412,"nt":3014},{"el":"Lobe gauche du foie","nv":1530,"nt":3249},{"el":"V\u00e9sicule biliaire","nv":161,"nt":318},{"el":"Canal pancr\u00e9atique","nv":4993,"nt":10007},{"el":"Rate","nv":259,"nt":514},{"el":"Duod\u00e9num","nv":325,"nt":636},{"el":"Appendice vermiforme","nv":195,"nt":382},{"el":"C\u00f4lon transverse","nv":1843,"nt":3686},{"el":"C\u00f4lon sigmo\u00efde","nv":538,"nt":1076},{"el":"M\u00e9sent\u00e8re","nv":1771,"nt":3538},{"el":"Grand \u00e9piploon","nv":6158,"nt":12312},{"el":"P\u00e9ritoine","nv":697,"nt":1390},{"el":"Glandes surr\u00e9nales","nv":868,"nt":1728},{"el":"Uret\u00e8res","nv":856,"nt":1675},{"el":"Vert\u00e8bres lombaires","nv":1863,"nt":3726},{"el":"Sacrum","nv":1369,"nt":2800},{"el":"Coccyx","nv":234,"nt":464},{"el":"Muscle grand droit de l'abdomen","nv":3906,"nt":7800,"ten":1},{"el":"Ligne blanche","nv":112,"nt":220},{"el":"Muscle oblique externe de l'abdomen","nv":4971,"nt":9938},{"el":"Muscle oblique interne de l'abdomen","nv":4870,"nt":9738},{"el":"Muscle transverse de l'abdomen","nv":5579,"nt":11150},{"el":"Muscle carr\u00e9 des lombes","nv":796,"nt":1592},{"el":"Muscle grand psoas","nv":1337,"nt":2662,"ten":1},{"el":"Muscle iliaque","nv":1117,"nt":2226,"ten":1},{"el":"Aorte abdominale","nv":188,"nt":353},{"el":"Tronc c\u0153liaque","nv":986,"nt":1820},{"el":"Art\u00e8re m\u00e9sent\u00e9rique sup\u00e9rieure","nv":1294,"nt":2416},{"el":"Art\u00e8re m\u00e9sent\u00e9rique inf\u00e9rieure","nv":844,"nt":1593},{"el":"Art\u00e8res r\u00e9nales","nv":2038,"nt":3834},{"el":"Veines r\u00e9nales","nv":2452,"nt":4581},{"el":"Veine porte h\u00e9patique","nv":1024,"nt":1943},{"el":"Vessie","nv":491,"nt":978},{"el":"Sphincter anal","nv":114,"nt":220},{"el":"Symphyse pubienne","nv":213,"nt":418},{"el":"Articulation sacro-iliaque","nv":1389,"nt":2919},{"el":"Muscle grand fessier","nv":906,"nt":1804},{"el":"Muscle moyen fessier","nv":1278,"nt":2548,"ten":1},{"el":"Muscle petit fessier","nv":1479,"nt":2952},{"el":"Muscle piriforme","nv":490,"nt":968},{"el":"Plancher pelvien","nv":1744,"nt":3472},{"el":"Testicules","nv":452,"nt":896},{"el":"\u00c9pididyme","nv":187,"nt":366},{"el":"Canaux d\u00e9f\u00e9rents","nv":1220,"nt":2422},{"el":"V\u00e9sicules s\u00e9minales","nv":163,"nt":318},{"el":"Canaux \u00e9jaculateurs","nv":337,"nt":628},{"el":"Prostate","nv":115,"nt":226},{"el":"Corps caverneux","nv":252,"nt":500},{"el":"Corps spongieux","nv":132,"nt":260},{"el":"Gland","nv":266,"nt":531},{"el":"Clavicule","nv":501,"nt":994},{"el":"Articulation acromio-claviculaire","nv":530,"nt":1044},{"el":"Articulation gl\u00e9no-hum\u00e9rale","nv":1272,"nt":2512},{"el":"Muscle delto\u00efde","nv":2182,"nt":4340,"ten":1},{"el":"Muscle supra-\u00e9pineux","nv":471,"nt":934},{"el":"Muscle infra-\u00e9pineux","nv":872,"nt":1736,"ten":1},{"el":"Muscle petit rond","nv":494,"nt":980},{"el":"Muscle grand rond","nv":397,"nt":790},{"el":"Muscle subscapulaire","nv":823,"nt":1644},{"el":"Hum\u00e9rus","nv":1102,"nt":2196},{"el":"Muscle biceps brachial","nv":1419,"nt":2826,"ten":1},{"el":"Muscle brachial","nv":938,"nt":1868,"ten":1},{"el":"Muscle coraco-brachial","nv":400,"nt":792,"ten":1},{"el":"Muscle triceps brachial","nv":2186,"nt":4348,"ten":1},{"el":"Coude","nv":216,"nt":358,"ov":1},{"el":"Articulation du coude","nv":700,"nt":1376},{"el":"Radius","nv":296,"nt":584},{"el":"Membrane interosseuse de l'avant-bras","nv":785,"nt":1562},{"el":"Muscle brachio-radial","nv":1672,"nt":3336,"ten":1},{"el":"Muscle rond pronateur","nv":980,"nt":1944,"ten":1},{"el":"Muscles fl\u00e9chisseurs du carpe","nv":1626,"nt":3240,"ten":1},{"el":"Muscles fl\u00e9chisseurs des doigts","nv":4068,"nt":8116,"ten":1},{"el":"Muscles extenseurs du carpe","nv":1852,"nt":3670,"ten":1},{"el":"Muscles extenseurs des doigts","nv":2552,"nt":5064,"ten":1},{"el":"Poignet","nv":158,"nt":220,"ov":1},{"el":"Scapho\u00efde","nv":172,"nt":336},{"el":"Lunatum","nv":631,"nt":1254},{"el":"Triquetrum","nv":114,"nt":220},{"el":"Pisiforme","nv":530,"nt":1052},{"el":"Trap\u00e8ze","nv":209,"nt":410},{"el":"Trap\u00e9zo\u00efde","nv":164,"nt":320},{"el":"Capitatum","nv":200,"nt":392},{"el":"Hamatum","nv":221,"nt":434},{"el":"M\u00e9tacarpes","nv":918,"nt":1796},{"el":"Phalanges proximales de la main","nv":652,"nt":1264},{"el":"Phalanges moyennes de la main","nv":478,"nt":924},{"el":"Phalanges distales de la main","nv":370,"nt":700},{"el":"Paume de la main","nv":146,"nt":235,"ov":1},{"el":"Ongles des mains","nv":872,"nt":1664},{"el":"Articulation de la hanche","nv":2068,"nt":4152},{"el":"Ligament ilio-f\u00e9moral","nv":380,"nt":744},{"el":"Muscle tenseur du fascia lata","nv":578,"nt":1148,"ten":1},{"el":"Tractus ilio-tibial","nv":7311,"nt":14624},{"el":"Muscle droit f\u00e9moral","nv":1838,"nt":3676,"ten":1},{"el":"Muscle vaste lat\u00e9ral","nv":2026,"nt":4044,"ten":1},{"el":"Muscle vaste m\u00e9dial","nv":1519,"nt":3030,"ten":1},{"el":"Muscle vaste interm\u00e9diaire","nv":1463,"nt":2920,"ten":1},{"el":"Muscle sartorius","nv":1237,"nt":2466,"ten":1},{"el":"Muscle biceps f\u00e9moral","nv":2091,"nt":4170,"ten":1},{"el":"Muscle semi-tendineux","nv":1108,"nt":2212,"ten":1},{"el":"Muscle semi-membraneux","nv":1695,"nt":3382,"ten":1},{"el":"Muscle grand adducteur","nv":1994,"nt":3972,"ten":1},{"el":"Muscle long adducteur","nv":985,"nt":1966,"ten":1},{"el":"Muscle court adducteur","nv":642,"nt":1276},{"el":"Muscle gracile","nv":1207,"nt":2406,"ten":1},{"el":"Muscle pectin\u00e9","nv":599,"nt":1190,"ten":1},{"el":"Genou","nv":284,"nt":488,"ov":1},{"el":"Patella","nv":133,"nt":258},{"el":"M\u00e9nisque m\u00e9dial","nv":136,"nt":264},{"el":"M\u00e9nisque lat\u00e9ral","nv":199,"nt":390},{"el":"Ligament crois\u00e9 ant\u00e9rieur","nv":255,"nt":1004},{"el":"Ligament crois\u00e9 post\u00e9rieur","nv":297,"nt":586},{"el":"Ligament collat\u00e9ral tibial","nv":242,"nt":460},{"el":"Ligament collat\u00e9ral fibulaire","nv":84,"nt":160},{"el":"Membrane interosseuse de la jambe","nv":2557,"nt":5106},{"el":"Muscle gastrocn\u00e9mien","nv":2364,"nt":4708,"ten":1},{"el":"Muscle sol\u00e9aire","nv":1573,"nt":3142,"ten":1},{"el":"Tendon calcan\u00e9en","nv":1122,"nt":2236},{"el":"Muscle tibial ant\u00e9rieur","nv":948,"nt":1888,"ten":1},{"el":"Muscle long extenseur des orteils","nv":1900,"nt":3703,"ten":1},{"el":"Muscle long fibulaire","nv":1327,"nt":2678,"ten":1},{"el":"Muscle court fibulaire","nv":932,"nt":1856,"ten":1},{"el":"Cheville","nv":291,"nt":524,"ov":1},{"el":"Talus","nv":450,"nt":892},{"el":"Calcan\u00e9us","nv":475,"nt":942},{"el":"Os naviculaire","nv":281,"nt":554},{"el":"Os cubo\u00efde","nv":356,"nt":704},{"el":"Os cun\u00e9iformes","nv":636,"nt":1248},{"el":"M\u00e9tatarses","nv":1126,"nt":2212},{"el":"Phalanges proximales du pied","nv":718,"nt":1396},{"el":"Phalanges moyennes du pied","nv":486,"nt":940},{"el":"Phalanges distales du pied","nv":513,"nt":986},{"el":"Vo\u00fbte plantaire","nv":200,"nt":272,"ov":1},{"el":"Plante du pied","nv":90,"nt":128,"ov":1},{"el":"Talon","nv":148,"nt":261,"ov":1},{"el":"Ongles des pieds","nv":1034,"nt":1992},{"el":"Poils","nv":308,"nt":561,"col":"#4a3223"},{"el":"Art\u00e8res sous-clavi\u00e8res","nv":190,"nt":353},{"el":"Art\u00e8res axillaires","nv":218,"nt":393},{"el":"Art\u00e8res brachiales","nv":520,"nt":986},{"el":"Art\u00e8res radiales","nv":444,"nt":865},{"el":"Art\u00e8res ulnaires","nv":316,"nt":608},{"el":"Arcades palmaires","nv":651,"nt":1271},{"el":"Art\u00e8res iliaques communes","nv":124,"nt":219},{"el":"Art\u00e8res iliaques internes","nv":473,"nt":804},{"el":"Art\u00e8res iliaques externes","nv":176,"nt":314},{"el":"Art\u00e8res f\u00e9morales","nv":794,"nt":1540},{"el":"Art\u00e8res poplit\u00e9es","nv":318,"nt":608},{"el":"Art\u00e8res tibiales ant\u00e9rieures","nv":563,"nt":1101},{"el":"Art\u00e8res tibiales post\u00e9rieures","nv":1149,"nt":2182},{"el":"Art\u00e8res dorsales du pied","nv":247,"nt":467},{"el":"Veines sous-clavi\u00e8res","nv":196,"nt":353},{"el":"Veines axillaires","nv":292,"nt":540},{"el":"Veines brachiales","nv":352,"nt":676},{"el":"Veines c\u00e9phaliques","nv":809,"nt":1592},{"el":"Veines basiliques","nv":754,"nt":1433},{"el":"Veines iliaques communes","nv":132,"nt":220},{"el":"Veines iliaques internes","nv":131,"nt":228},{"el":"Veines iliaques externes","nv":128,"nt":228},{"el":"Veines f\u00e9morales","nv":852,"nt":1643},{"el":"Veines grandes saph\u00e8nes","nv":940,"nt":1846},{"el":"Veines petites saph\u00e8nes","nv":705,"nt":1380},{"el":"Veines poplit\u00e9es","nv":320,"nt":609},{"el":"Veines tibiales","nv":1287,"nt":2508},{"el":"Ganglions lymphatiques cervicaux","nv":1924,"nt":3482},{"el":"Ganglions lymphatiques axillaires","nv":1476,"nt":2688},{"el":"Ganglions lymphatiques inguinaux","nv":786,"nt":1452},{"el":"Plexus brachial","nv":2067,"nt":3701},{"el":"Nerf musculo-cutan\u00e9","nv":851,"nt":1723},{"el":"Nerf axillaire","nv":892,"nt":1737},{"el":"Nerf m\u00e9dian","nv":1577,"nt":3088},{"el":"Nerf ulnaire","nv":877,"nt":1735},{"el":"Nerf radial","nv":1707,"nt":3296},{"el":"Plexus lombaire","nv":2364,"nt":4570},{"el":"Nerf f\u00e9moral","nv":2255,"nt":4472},{"el":"Nerf obturateur","nv":965,"nt":1859},{"el":"Plexus sacral","nv":3153,"nt":6010},{"el":"Nerf sciatique","nv":1261,"nt":2440},{"el":"Nerf tibial","nv":1330,"nt":2551},{"el":"Nerf fibulaire commun","nv":2066,"nt":4092},{"el":"Trach\u00e9e","nv":703,"nt":1389},{"el":"H\u00e9misph\u00e8re c\u00e9r\u00e9bral gauche","nv":9866,"nt":20114},{"el":"H\u00e9misph\u00e8re c\u00e9r\u00e9bral droit","nv":9866,"nt":20114},{"el":"F\u00e9mur","nv":423,"nt":816},{"el":"T\u00eate du f\u00e9mur","nv":126,"nt":227},{"el":"Col du f\u00e9mur","nv":142,"nt":219},{"el":"Grand trochanter","nv":150,"nt":260},{"el":"Petit trochanter","nv":129,"nt":220},{"el":"Scapula","nv":1710,"nt":3301},{"el":"Cavit\u00e9 gl\u00e9no\u00efdale","nv":390,"nt":711},{"el":"Acromion","nv":809,"nt":1544},{"el":"\u00c9pine de la scapula","nv":583,"nt":1066},{"el":"Ilion","nv":334,"nt":581},{"el":"Cr\u00eate iliaque","nv":173,"nt":272},{"el":"Pubis","nv":186,"nt":346},{"el":"Ischion","nv":198,"nt":357},{"el":"Tibia","nv":284,"nt":543},{"el":"Tub\u00e9rosit\u00e9 tibiale","nv":47,"nt":70},{"el":"Mall\u00e9ole m\u00e9diale","nv":95,"nt":167},{"el":"Fibula","nv":194,"nt":377},{"el":"Mall\u00e9ole lat\u00e9rale","nv":116,"nt":219},{"el":"Ulna","nv":153,"nt":293},{"el":"Ol\u00e9crane","nv":138,"nt":254},{"el":"Ligament patellaire","nv":149,"nt":266,"col":"#e8e2cc"},{"el":"F\u00e9mur","nv":422,"nt":816},{"el":"T\u00eate du f\u00e9mur","nv":127,"nt":228},{"el":"Col du f\u00e9mur","nv":142,"nt":220},{"el":"Grand trochanter","nv":150,"nt":260},{"el":"Petit trochanter","nv":129,"nt":220},{"el":"Scapula","nv":1712,"nt":3301},{"el":"Cavit\u00e9 gl\u00e9no\u00efdale","nv":391,"nt":711},{"el":"Acromion","nv":809,"nt":1545},{"el":"\u00c9pine de la scapula","nv":582,"nt":1065},{"el":"Ilion","nv":333,"nt":581},{"el":"Cr\u00eate iliaque","nv":174,"nt":272},{"el":"Pubis","nv":186,"nt":346},{"el":"Ischion","nv":198,"nt":357},{"el":"Tibia","nv":285,"nt":543},{"el":"Tub\u00e9rosit\u00e9 tibiale","nv":47,"nt":70},{"el":"Mall\u00e9ole m\u00e9diale","nv":95,"nt":167},{"el":"Fibula","nv":194,"nt":377},{"el":"Mall\u00e9ole lat\u00e9rale","nv":116,"nt":219},{"el":"Ulna","nv":153,"nt":293},{"el":"Ol\u00e9crane","nv":138,"nt":254},{"el":"Ligament patellaire","nv":149,"nt":266,"col":"#e8e2cc"},{"el":"Cuir chevelu","nv":343,"nt":613,"tags":["Peau"]},{"el":"Scrotum","nv":128,"nt":223,"col":"#d9a184","sheet":0},{"el":"Pr\u00e9puce","nv":120,"nt":182,"col":"#d9a184","sheet":0},{"el":"P\u00e9nis","nv":136,"nt":226,"col":"#e0aa8c"},{"el":"Peau","nv":20775,"nt":41072,"sheet":0},{"el":"Pouce","nv":274,"nt":522,"ov":1},{"el":"Index","nv":305,"nt":577,"ov":1},{"el":"Majeur","nv":290,"nt":545,"ov":1},{"el":"Annulaire","nv":297,"nt":558,"ov":1},{"el":"Auriculaire","nv":279,"nt":528,"ov":1},{"el":"Hallux","nv":213,"nt":366,"ov":1},{"el":"Orteils","nv":544,"nt":1021,"ov":1},{"el":"L\u00e8vres","nv":135,"nt":219,"col":"#c66a6e","ov":1},{"el":"Pie-m\u00e8re","nv":6291,"nt":17593,"col":"#f3b6c3","sheet":1},{"el":"Arachno\u00efde","nv":3495,"nt":6986,"col":"#dcd6ef","sheet":1},{"el":"Dure-m\u00e8re","nv":3496,"nt":6988,"col":"#c9b48f","sheet":1},{"el":"Choro\u00efde","nv":662,"nt":1293,"col":"#5b2a3a"},{"el":"Choro\u00efde","nv":661,"nt":1293,"col":"#5b2a3a"},{"el":"Palais dur","nv":374,"nt":457,"col":"#f0dfc8","ov":1},{"el":"Pl\u00e8vre pari\u00e9tale","nv":4611,"nt":9206,"col":"#cfd9ee","sheet":1},{"el":"Pl\u00e8vre pari\u00e9tale","nv":4933,"nt":9850,"col":"#cfd9ee","sheet":1},{"el":"P\u00e9ricarde","nv":4817,"nt":9630,"sheet":1},{"el":"\u00c9picarde","nv":2955,"nt":5793,"col":"#f0c27a","sheet":1},{"el":"Myocarde","nv":2061,"nt":3970,"col":"#9e1f2a"},{"el":"Endocarde","nv":3010,"nt":5793,"col":"#f1a2a6"},{"el":"Septum interventriculaire","nv":171,"nt":224,"col":"#d79a9a","ov":1},{"el":"Septum interauriculaire","nv":98,"nt":115,"col":"#d79a9a","ov":1},{"el":"M\u00e9diastin","nv":4024,"nt":8044,"col":"#b9c3d9","sheet":1},{"el":"Mamelons","nv":8,"nt":7,"col":"#9c5a4e","ov":1},{"el":"Ar\u00e9oles","nv":25,"nt":40,"col":"#b0705f","ov":1},{"el":"Mamelons","nv":8,"nt":7,"col":"#9c5a4e","ov":1},{"el":"Ar\u00e9oles","nv":25,"nt":40,"col":"#b0705f","ov":1},{"el":"Cardia","nv":153,"nt":263},{"el":"Sphincter pylorique","nv":102,"nt":161,"col":"#c0783f"},{"el":"Pylore","nv":263,"nt":462},{"el":"Fundus gastrique","nv":479,"nt":902},{"el":"Corps de l'estomac","nv":747,"nt":1409},{"el":"Canal h\u00e9patique commun","nv":121,"nt":220,"col":"#7fae5a"},{"el":"Canal chol\u00e9doque","nv":310,"nt":602,"col":"#6d9e4a"},{"el":"T\u00eate du pancr\u00e9as","nv":380,"nt":733},{"el":"Queue du pancr\u00e9as","nv":161,"nt":304},{"el":"Corps du pancr\u00e9as","nv":437,"nt":827},{"el":"J\u00e9junum","nv":1710,"nt":3318},{"el":"Il\u00e9on","nv":1529,"nt":2945},{"el":"C\u00e6cum","nv":693,"nt":1331},{"el":"Angle colique droit","nv":439,"nt":825},{"el":"C\u00f4lon ascendant","nv":1336,"nt":2588},{"el":"Angle colique gauche","nv":296,"nt":546},{"el":"C\u00f4lon descendant","nv":2415,"nt":4799},{"el":"Cortex r\u00e9nal","nv":484,"nt":964,"tags":["Rein gauche"],"col":"#b8543f"},{"el":"M\u00e9dulla r\u00e9nale","nv":484,"nt":964,"tags":["Rein gauche"],"col":"#8a2f2a"},{"el":"Cortex r\u00e9nal","nv":399,"nt":794,"tags":["Rein droit"],"col":"#b8543f"},{"el":"M\u00e9dulla r\u00e9nale","nv":399,"nt":794,"tags":["Rein droit"],"col":"#8a2f2a"},{"el":"Bassinet","nv":280,"nt":550,"tags":["Rein gauche"]},{"el":"Bassinet","nv":251,"nt":492,"tags":["Rein droit"]},{"el":"Ur\u00e8tre","nv":226,"nt":428,"sex":"M"},{"el":"Ur\u00e8tre","nv":341,"nt":658,"sex":"M"},{"el":"Peau","nv":884,"nt":1650,"sex":"F","sheet":0}],"proc":{"Pupille":[{"t":"cy","p":[0.03112,1.59143,0.07384],"r":0.00257,"h":0.0006,"rot":[1.5707963267948966,0,0],"closed":1,"col":"#0c0c10"},{"t":"cy","p":[-0.03112,1.59143,0.07384],"r":0.00257,"h":0.0006,"rot":[1.5707963267948966,0,0],"closed":1,"col":"#0c0c10"}],"Conduit auditif externe":[{"t":"t","pts":[[0.06773,1.57354,-0.00451],[0.05777,1.57921,-0.00226],[0.04781,1.57788,-0.00401]],"r":0.0033},{"t":"t","pts":[[-0.06773,1.57354,-0.00451],[-0.05777,1.57921,-0.00226],[-0.04781,1.57789,-0.00401]],"r":0.0033}],"Canaux semi-circulaires":[{"t":"o","p":[0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[0,0,0]},{"t":"o","p":[0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[1.5707963267948966,0,0]},{"t":"o","p":[0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[0,1.5707963267948966,0]},{"t":"o","p":[-0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[0,0,0]},{"t":"o","p":[-0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[1.5707963267948966,0,0]},{"t":"o","p":[-0.04169,1.58556,-0.0113],"R":0.0028,"r":0.00045,"rot":[0,1.5707963267948966,0]}],"Sinus maxillaires":[{"t":"e","p":[0.02591,1.57133,0.0562],"s":[0.0095,0.0125,0.0115],"col":"#a9d8ea"},{"t":"e","p":[-0.02591,1.57133,0.0562],"s":[0.0095,0.0125,0.0115],"col":"#a9d8ea"}],"Narines":[{"t":"e","p":[0.0055,1.5518,0.10673],"s":[0.0042,0.0022,0.006],"rot":[0.25,0,0],"col":"#3a1e1e"},{"t":"e","p":[-0.0055,1.5518,0.10673],"s":[0.0042,0.0022,0.006],"rot":[0.25,0,0],"col":"#3a1e1e"}],"Cavit\u00e9 buccale":[{"t":"e","p":[0.0,1.53657,0.05205],"s":[0.021,0.013,0.033],"col":"#8e3b46"}],"Frein de la langue":[{"t":"e","p":[0.00056,1.51887,0.06722],"s":[0.0007,0.0055,0.008],"rot":[-0.5,0,0],"col":"#c96b78"}],"Amygdales pharyngiennes":[{"t":"e","p":[0.0,1.58523,0.01505],"s":[0.011,0.0045,0.006],"col":"#7fd07a"}],"Cordes vocales":[{"t":"f","a":[0.0008,1.47439,0.02745],"b":[0.0045,1.47439,0.00772],"w":0.0012,"d":0.0022,"col":"#f6e9e3"},{"t":"f","a":[-0.0008,1.47439,0.02745],"b":[-0.0045,1.47439,0.00772],"w":0.0012,"d":0.0022,"col":"#f6e9e3"}],"Car\u00e8ne trach\u00e9ale":[{"t":"e","p":[-0.00025,1.35829,-0.01492],"s":[0.002,0.0035,0.007],"col":"#cfe8ee"}],"Glandes mammaires":[{"t":"e","p":[0.10748,1.27334,0.11074],"s":[0.024,0.018,0.007],"rot":[-0.12,0.32,0],"sex":"M","col":"#f2c9b4"},{"t":"e","p":[0.10148,1.27334,0.07974],"s":[0.044,0.04,0.017],"rot":[-0.12,0.32,0],"sex":"F","col":"#f2c9b4"},{"t":"e","p":[-0.10748,1.27334,0.11074],"s":[0.024,0.018,0.007],"rot":[-0.12,-0.32,0],"sex":"M","col":"#f2c9b4"},{"t":"e","p":[-0.10148,1.27334,0.07974],"s":[0.044,0.04,0.017],"rot":[-0.12,-0.32,0],"sex":"F","col":"#f2c9b4"}],"Hiatus \u0153sophagien":[{"t":"o","p":[0.00504,1.21419,0.00669],"R":0.011,"r":0.0022,"rot":[1.8207963267948966,0,0],"col":"#e8d6a8"}],"Hiatus aortique":[{"t":"o","p":[0.01085,1.17849,0.00276],"R":0.0135,"r":0.0022,"rot":[1.8207963267948966,0,0],"col":"#e8d6a8"}],"Ligament falciforme":[{"t":"rb","A":[[0.00717,1.18672,0.09571],[0.0073,1.19091,0.09628],[0.0034,1.1989,0.09708],[0.00059,1.20635,0.09754],[0.00099,1.21406,0.09744],[0.00183,1.22455,0.09509],[0.00728,1.23043,0.09125],[0.00846,1.23283,0.08929],[0.00674,1.23573,0.08588],[0.00831,1.2395,0.07957],[0.00954,1.2422,0.07197],[0.00392,1.24358,0.06262],[0.00455,1.24379,0.05837],[0.00083,1.2448,0.04843]],"B":[[0.00717,1.18532,0.10964],[0.0073,1.19118,0.11027],[0.0034,1.20083,0.11095],[0.00059,1.20992,0.11108],[0.00099,1.21921,0.11045],[0.00183,1.23122,0.1074],[0.00728,1.23852,0.10268],[0.00846,1.24221,0.09968],[0.00674,1.24629,0.09508],[0.00831,1.25107,0.08745],[0.00954,1.25463,0.07842],[0.00392,1.25669,0.06755],[0.00455,1.25739,0.0617],[0.00083,1.2587,0.05011]],"col":"#e8d3b0"}],"Canal cystique":[{"t":"t","pts":[[-0.03007,1.15594,0.03811],[-0.03002,1.15908,0.04016],[-0.02998,1.15623,0.03822]],"r":0.0017,"col":"#7fae5a"}],"Valve il\u00e9o-c\u00e6cale":[{"t":"e","p":[-0.07194,0.93886,0.03383],"s":[0.009,0.005,0.006],"col":"#d08a55"}],"Pyramides r\u00e9nales":[{"t":"k","p":[0.04981,1.13,-0.01686],"r":0.0065,"h":0.023,"rot":[-0.0835,0.2919,-2.588],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04647,1.12729,-0.01469],"r":0.0065,"h":0.023,"rot":[-0.1879,0.4456,-2.3534],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04358,1.12363,-0.01255],"r":0.0065,"h":0.023,"rot":[-0.2968,0.5063,-2.0935],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04124,1.11851,-0.0104],"r":0.0065,"h":0.023,"rot":[-0.4033,0.5031,-1.7977],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04009,1.11123,-0.00841],"r":0.0065,"h":0.023,"rot":[-0.4878,0.436,-1.4545],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04174,1.1017,-0.00736],"r":0.0065,"h":0.023,"rot":[-0.5127,0.3057,-1.0628],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[0.04747,1.09233,-0.00835],"r":0.0065,"h":0.023,"rot":[-0.447,0.1532,-0.6512],"tags":["Rein gauche"],"col":"#6e2422"},{"t":"k","p":[-0.04489,1.1153,-0.00178],"r":0.0065,"h":0.023,"rot":[-0.5941,-0.9927,2.1127],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.04116,1.11025,0.00241],"r":0.0065,"h":0.023,"rot":[-0.8756,-0.901,1.6036],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.03888,1.10379,0.00547],"r":0.0065,"h":0.023,"rot":[-0.9446,-0.734,1.2902],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.03824,1.09663,0.00713],"r":0.0065,"h":0.023,"rot":[-0.9108,-0.5594,1.0609],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.03921,1.08944,0.00732],"r":0.0065,"h":0.023,"rot":[-0.8244,-0.3968,0.8619],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.04164,1.08283,0.00608],"r":0.0065,"h":0.023,"rot":[-0.704,-0.2544,0.6701],"tags":["Rein droit"],"col":"#6e2422"},{"t":"k","p":[-0.04529,1.07729,0.00355],"r":0.0065,"h":0.023,"rot":[-0.5566,-0.1377,0.4738],"tags":["Rein droit"],"col":"#6e2422"}],"Trigone v\u00e9sical":[{"t":"rb","A":[[0.0217,0.87077,-0.02025],[-0.00998,0.86803,-0.02188]],"B":[[5e-05,0.83345,-0.01339],[5e-05,0.83345,-0.01339]],"col":"#f0d070"}],"Sphincter ur\u00e9tral":[{"t":"o","p":[0.0,0.80652,0.00948],"R":0.0055,"r":0.0018,"rot":[1.5707963267948966,0,0],"sex":"M"},{"t":"o","p":[0.0,0.81876,-0.01138],"R":0.0045,"r":0.0016,"rot":[1.5707963267948966,0,0],"sex":"F"}],"Rectum":[{"t":"t","pts":[[-0.00277,0.92437,-0.02742],[0.00396,0.94061,0.00432],[0.00296,0.92106,-0.03195],[-0.00118,0.8273,-0.04079],[0.0,0.79926,-0.0218]],"r":0.0155,"col":"#c98a62"}],"Canal anal":[{"t":"t","pts":[[0.0,0.79926,-0.0218],[0.0,0.78126,-0.0308],[0.0,0.76826,-0.0418]],"r":0.0085,"col":"#b8735a"}],"Anus":[{"t":"o","p":[0.0,0.76676,-0.0433],"R":0.0065,"r":0.0022,"rot":[1.0707963267948966,0,0],"col":"#7c4535"}],"P\u00e9rin\u00e9e":[{"t":"rb","A":[[-0.04323,0.78934,-0.03434],[0.04323,0.78934,-0.03434]],"B":[[0.00786,0.82688,0.03578],[0.00786,0.82688,0.03578]]},{"t":"rb","A":[[-0.04323,0.78934,-0.03434],[0.04323,0.78934,-0.03434]],"B":[[-0.00118,0.8223,-0.07279],[-0.00118,0.8223,-0.07279]]}],"Glandes bulbo-ur\u00e9trales":[{"t":"e","p":[0.0075,0.80652,0.00448],"s":[0.0045,0.0045,0.0045]},{"t":"e","p":[-0.0075,0.80652,0.00448],"s":[0.0045,0.0045,0.0045]}],"Cordon spermatique":[{"t":"t","pts":[[0.02129,0.7557,0.04693],[0.02055,0.77206,0.04602],[0.01936,0.78679,0.04568],[0.01889,0.80314,0.04696],[0.01927,0.81775,0.04975],[0.02011,0.83423,0.05336],[0.0225,0.84781,0.05531],[0.03478,0.86081,0.05257],[0.05156,0.87753,0.04568]],"r":0.0055,"col":"#9cc3e6"},{"t":"t","pts":[[-0.02129,0.7557,0.04693],[-0.02055,0.77206,0.04602],[-0.01936,0.78679,0.04568],[-0.01889,0.80314,0.04696],[-0.01927,0.81775,0.04975],[-0.02011,0.83423,0.05336],[-0.0225,0.84781,0.05531],[-0.03478,0.86081,0.05257],[-0.05156,0.87753,0.04568]],"r":0.0055,"col":"#9cc3e6"}],"Myom\u00e8tre":[{"t":"e","p":[0.0,0.88659,-0.02286],"s":[0.026,0.036,0.019],"rot":[0.85,0,0]}],"Endom\u00e8tre":[{"t":"e","p":[0.0,0.88759,-0.02186],"s":[0.009,0.024,0.004],"rot":[0.85,0,0],"col":"#c2375f"}],"Col de l'ut\u00e9rus":[{"t":"c","a":[0.0,0.86959,-0.04586],"b":[0.0,0.85559,-0.05486],"r":0.0125}],"Vagin":[{"t":"t","pts":[[0.0,0.85859,-0.04986],[0.0,0.8098,-0.01363],[0.0,0.776,0.0356]],"r":0.0105}],"Hymen":[{"t":"o","p":[0.0,0.776,0.0381],"R":0.0075,"r":0.0012,"rot":[0.5707963267948966,0,0]}],"Ovaires":[{"t":"e","p":[0.06,0.89259,-0.03086],"s":[0.009,0.015,0.0075],"rot":[0.3,0,0.4]},{"t":"e","p":[-0.06,0.89259,-0.03086],"s":[0.009,0.015,0.0075],"rot":[0.3,0,-0.4]}],"Trompes de Fallope":[{"t":"t","pts":[[0.024,0.91059,-0.02086],[0.044,0.91859,-0.01686],[0.066,0.91659,-0.02286],[0.069,0.90559,-0.03686]],"r":0.003},{"t":"t","pts":[[-0.024,0.91059,-0.02086],[-0.044,0.91859,-0.01686],[-0.066,0.91659,-0.02286],[-0.069,0.90559,-0.03686]],"r":0.003}],"Pavillon de la trompe":[{"t":"k","p":[0.069,0.90159,-0.04186],"r":0.009,"h":0.012,"rot":[-2.0318,0.5442,-0.3425],"open":1,"seg":12},{"t":"k","p":[-0.069,0.90159,-0.04186],"r":0.009,"h":0.012,"rot":[-2.0318,-0.5442,0.3425],"open":1,"seg":12}],"Mont du pubis":[{"t":"e","p":[-0.00078,0.84921,0.06469],"s":[0.035,0.022,0.009],"col":"#e2b293"}],"Grandes l\u00e8vres":[{"t":"f","a":[0.0075,0.824,0.067],"b":[0.007,0.742,0.01657],"w":0.007,"d":0.006,"col":"#d99b86"},{"t":"f","a":[-0.0075,0.824,0.067],"b":[-0.007,0.742,0.01657],"w":0.007,"d":0.006,"col":"#d99b86"}],"Petites l\u00e8vres":[{"t":"f","a":[0.0025,0.808,0.0655],"b":[0.0025,0.75,0.01557],"w":0.0016,"d":0.005,"col":"#c86f7b"},{"t":"f","a":[-0.0025,0.808,0.0655],"b":[-0.0025,0.75,0.01557],"w":0.0016,"d":0.005,"col":"#c86f7b"}],"Clitoris":[{"t":"e","p":[0.0,0.813,0.0685],"s":[0.0033,0.0033,0.0035],"col":"#c45a6f"},{"t":"c","a":[0.0,0.813,0.064],"b":[0.00786,0.83088,0.04178],"r":0.0026,"col":"#c45a6f"}],"Ur\u00e8tre":[{"t":"t","pts":[[0.0,0.83076,-0.01438],[0.0,0.80338,0.02361],[0.0,0.785,0.0456]],"r":0.003,"sex":"F"}],"Vaisseaux lymphatiques":[{"t":"t","pts":[[0.06922,0.06649,0.02534],[0.06613,0.0918,-0.00801],[0.06971,0.11198,-0.01781],[0.07288,0.13535,-0.02093],[0.07507,0.16411,-0.02128],[0.07571,0.18834,-0.0196],[0.07378,0.21366,-0.01839],[0.07112,0.23543,-0.01808],[0.05516,0.2629,-0.03721],[0.04808,0.28702,-0.04315],[0.04603,0.31236,-0.04119],[0.04865,0.33788,-0.03436],[0.04634,0.36392,-0.03433],[0.04661,0.38899,-0.03551],[0.03976,0.41085,-0.03194],[0.03092,0.43651,-0.03055],[0.02683,0.46329,-0.03271],[0.0257,0.48645,-0.02845],[0.02512,0.51305,-0.0187],[0.02535,0.53833,-0.00928],[0.03007,0.56145,0.00254],[0.03652,0.586,0.01462],[0.03991,0.61143,0.02292],[0.04122,0.63466,0.0278],[0.0418,0.66207,0.03287],[0.04132,0.68576,0.03638],[0.03992,0.71144,0.0401],[0.03809,0.73897,0.04349],[0.03799,0.76207,0.04731],[0.03385,0.78781,0.04943],[0.03687,0.81463,0.05292],[0.03951,0.83966,0.05942],[0.04458,0.85223,0.05308]],"r":0.0012},{"t":"t","pts":[[-0.06922,0.06649,0.02534],[-0.06613,0.0918,-0.00801],[-0.06971,0.11198,-0.01781],[-0.07288,0.13535,-0.02093],[-0.07507,0.16411,-0.02128],[-0.07571,0.18834,-0.0196],[-0.07378,0.21366,-0.01839],[-0.07112,0.23543,-0.01808],[-0.05516,0.2629,-0.03721],[-0.04808,0.28702,-0.04315],[-0.04603,0.31236,-0.04119],[-0.04865,0.33788,-0.03436],[-0.04634,0.36392,-0.03433],[-0.04661,0.38899,-0.03551],[-0.03976,0.41085,-0.03194],[-0.03092,0.43651,-0.03055],[-0.02683,0.46329,-0.03271],[-0.0257,0.48645,-0.02845],[-0.02512,0.51305,-0.0187],[-0.02535,0.53833,-0.00928],[-0.03007,0.56145,0.00254],[-0.03652,0.586,0.01462],[-0.03991,0.61143,0.02292],[-0.04122,0.63466,0.0278],[-0.0418,0.66207,0.03287],[-0.04132,0.68576,0.03638],[-0.03992,0.71144,0.0401],[-0.04003,0.74045,0.04343],[-0.03934,0.7623,0.04549],[-0.03758,0.78881,0.04881],[-0.03763,0.81544,0.05248],[-0.03951,0.83966,0.05942],[-0.04458,0.85223,0.05308]],"r":0.0012},{"t":"t","pts":[[0.28693,0.83997,0.01734],[0.2859,0.8631,0.0114],[0.28089,0.88916,0.00301],[0.2796,0.91259,0.00501],[0.27441,0.93659,0.00869],[0.2737,0.96421,0.00803],[0.26736,0.98755,0.00963],[0.25699,1.01287,0.01116],[0.24859,1.03794,0.01049],[0.24281,1.06144,0.00637],[0.24103,1.08474,4e-05],[0.24112,1.11074,-0.00809],[0.23922,1.13766,-0.01274],[0.23711,1.16179,-0.00981],[0.2348,1.18605,-0.00833],[0.23123,1.21153,-0.00906],[0.22562,1.23775,-0.00799],[0.22017,1.26291,-0.00528],[0.21061,1.28861,-0.00195],[0.19562,1.31293,0.00491],[0.1779,1.33784,0.01665],[0.16239,1.3614,0.02532],[0.12854,1.3848,0.01618]],"r":0.0012},{"t":"t","pts":[[-0.28693,0.83997,0.01734],[-0.2859,0.8631,0.0114],[-0.28089,0.88916,0.00301],[-0.2796,0.91259,0.00501],[-0.27441,0.93659,0.00869],[-0.2737,0.96421,0.00803],[-0.26736,0.98755,0.00963],[-0.25699,1.01287,0.01116],[-0.24859,1.03794,0.01049],[-0.24281,1.06144,0.00637],[-0.24103,1.08474,4e-05],[-0.24112,1.11074,-0.00809],[-0.23922,1.13766,-0.01274],[-0.23711,1.16179,-0.00981],[-0.2348,1.18605,-0.00833],[-0.23123,1.21153,-0.00906],[-0.22562,1.23775,-0.00799],[-0.22017,1.26291,-0.00528],[-0.21061,1.28861,-0.00195],[-0.19562,1.31293,0.00491],[-0.1779,1.33784,0.01665],[-0.16239,1.3614,0.02532],[-0.12854,1.3848,0.01618]],"r":0.0012},{"t":"t","pts":[[0.24499,0.84345,0.01992],[0.24044,0.86432,0.01789],[0.23533,0.88964,0.01629],[0.22989,0.91052,0.01247],[0.22133,0.9353,0.00531],[0.21207,0.9609,-0.00122],[0.20245,0.98909,-0.00767],[0.19528,1.01398,-0.011],[0.19156,1.03714,-0.01227],[0.19174,1.0626,-0.01045],[0.19448,1.08841,-0.00933],[0.20091,1.11413,-0.01164],[0.19768,1.13616,-0.01401],[0.18911,1.16168,-0.01812],[0.18281,1.18784,-0.02338],[0.17732,1.21315,-0.02424],[0.17275,1.23744,-0.01984],[0.16637,1.2623,-0.01219],[0.15979,1.28689,-0.00337],[0.15697,1.30531,0.00146]],"r":0.0012},{"t":"t","pts":[[-0.24499,0.84345,0.01992],[-0.24044,0.86432,0.01789],[-0.23533,0.88964,0.01629],[-0.22989,0.91052,0.01247],[-0.22133,0.9353,0.00531],[-0.21207,0.9609,-0.00122],[-0.20245,0.98909,-0.00767],[-0.19528,1.01398,-0.011],[-0.19156,1.03714,-0.01227],[-0.19174,1.0626,-0.01045],[-0.19448,1.08841,-0.00933],[-0.20091,1.11412,-0.01164],[-0.19768,1.13616,-0.01401],[-0.18911,1.16168,-0.01812],[-0.18281,1.18784,-0.02338],[-0.17732,1.21315,-0.02424],[-0.17275,1.23744,-0.01984],[-0.16637,1.2623,-0.01219],[-0.15979,1.28689,-0.00337],[-0.15697,1.30531,0.00146]],"r":0.0012}],"Citerne du chyle":[{"t":"e","p":[-0.009,1.08942,0.02387],"s":[0.007,0.022,0.006]}],"Canal thoracique":[{"t":"t","pts":[[-0.009,1.10442,0.02387],[-0.007,1.13908,0.01062],[-0.007,1.19751,-0.00732],[-0.007,1.25583,-0.01957],[-0.007,1.31424,-0.02637],[0.009,1.37522,-0.02259],[0.009,1.42006,-0.00928],[0.009,1.43799,-0.00426],[0.018,1.46202,-0.00192],[0.01967,1.42519,0.01222],[0.02767,1.41219,0.01522]],"r":0.0025}],"Plexus cervical":[{"t":"t","pts":[[0.02202,1.52543,-0.01986],[0.03838,1.50227,-0.01659],[0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[0.022,1.50891,-0.01827],[0.03837,1.49401,-0.0158],[0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[0.02208,1.49394,-0.019],[0.03841,1.48652,-0.01617],[0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[0.04275,1.47911,-0.00333],[0.05336,1.51304,-0.00303],[0.06974,1.55453,-9e-05]],"r":0.001},{"t":"t","pts":[[0.04275,1.47911,-0.00333],[0.05055,1.51061,-0.01908],[0.04675,1.54911,-0.03833]],"r":0.001},{"t":"t","pts":[[0.04275,1.47911,-0.00333],[0.0285,1.47461,0.01917],[-0.00213,1.4703,0.04202]],"r":0.001},{"t":"t","pts":[[0.04275,1.47911,-0.00333],[0.06527,1.45157,-0.00228],[0.08242,1.4201,0.00135]],"r":0.001},{"t":"t","pts":[[-0.02198,1.52543,-0.01986],[-0.03837,1.50227,-0.01659],[-0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[-0.022,1.50891,-0.01827],[-0.03837,1.49401,-0.0158],[-0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[-0.02192,1.49394,-0.019],[-0.03834,1.48652,-0.01617],[-0.04275,1.47911,-0.00333]],"r":0.0014},{"t":"t","pts":[[-0.04275,1.47911,-0.00333],[-0.05336,1.51304,-0.00303],[-0.06974,1.55453,-9e-05]],"r":0.001},{"t":"t","pts":[[-0.04275,1.47911,-0.00333],[-0.05055,1.51061,-0.01908],[-0.04675,1.54911,-0.03833]],"r":0.001},{"t":"t","pts":[[-0.04275,1.47911,-0.00333],[-0.0285,1.47461,0.01917],[0.00213,1.4703,0.04202]],"r":0.001},{"t":"t","pts":[[-0.04275,1.47911,-0.00333],[-0.06527,1.45157,-0.00228],[-0.08242,1.4201,0.00135]],"r":0.001}]},"b64":10059196};
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three-mesh-bvh';
+THREE.BufferGeometry.prototype.computeBoundsTree = computeBoundsTree; THREE.BufferGeometry.prototype.disposeBoundsTree = disposeBoundsTree; THREE.Mesh.prototype.raycast = acceleratedRaycast;
+
+const { CATS, REGIONS, EL } = ANAT; const MANI = window.MANI;
+const $ = (s) => document.querySelector(s);
+const byName = new Map(EL.map(e => [e.n, e]));
+const kids = new Map(); EL.forEach(e => { if (e.p) { if (!kids.has(e.p)) kids.set(e.p, []); kids.get(e.p).push(e); } });
+function ancestors(n) { const out = []; let p = byName.get(n)?.p; while (p) { out.push(p); p = byName.get(p).p; } return out; }
+const norm = (s) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// ---------- Scène ----------
+const canvas = $('#c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(38, 1, 0.005, 20);
+camera.position.set(0.0, 1.0, 3.2);
+// Caméra « axiale » : elle vise toujours un point de l'axe vertical pieds → tête (x = 0, z = 0)
+const CAM = { yaw: 0, pitch: 0.03, dist: 3.2, ty: 0.92 }, GOAL = { ...CAM };
+const LIM = { pitch: [-1.48, 1.48], dist: [0.05, 6] };
+canvas.style.touchAction = 'none';
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false });
+const clampGoal = () => {
+  GOAL.pitch = Math.max(LIM.pitch[0], Math.min(LIM.pitch[1], GOAL.pitch));
+  GOAL.dist = Math.max(LIM.dist[0], Math.min(LIM.dist[1], GOAL.dist));
+  GOAL.ty = Math.max(-0.2, Math.min(1.95, GOAL.ty));
+};
+function applyCam() {
+  const cp = Math.cos(CAM.pitch);
+  camera.position.set(Math.sin(CAM.yaw) * cp * CAM.dist, CAM.ty + Math.sin(CAM.pitch) * CAM.dist, Math.cos(CAM.yaw) * cp * CAM.dist);
+  camera.lookAt(0, CAM.ty, 0);
+}
+let lastT = performance.now();
+function stepCam(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now; const k = 1 - Math.exp(-dt * 7);
+  let dy = GOAL.yaw - CAM.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+  CAM.yaw += dy * k; CAM.pitch += (GOAL.pitch - CAM.pitch) * k; CAM.ty += (GOAL.ty - CAM.ty) * k;
+  CAM.dist = Math.exp(Math.log(CAM.dist) + (Math.log(GOAL.dist) - Math.log(CAM.dist)) * k);
+  applyCam();
+}
+// hauteur (sur l'axe) du point visé par le curseur
+function yUnder(cx, cy) {
+  const r = canvas.getBoundingClientRect(); const v = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  const rc = new THREE.Raycaster(); rc.setFromCamera(v, camera);
+  const n = new THREE.Vector3(camera.position.x, 0, camera.position.z).normalize(); const pl = new THREE.Plane(n, 0); const p = new THREE.Vector3();
+  return rc.ray.intersectPlane(pl, p) ? p.y : GOAL.ty;
+}
+const pxToWorld = () => 2 * Math.max(CAM.dist, 0.5) * Math.tan(camera.fov * Math.PI / 360) / Math.max(1, canvas.clientHeight);
+function zoomBy(f, cx, cy) {
+  const old = GOAL.dist; GOAL.dist *= f; clampGoal(); const r = GOAL.dist / old;
+  if (cx != null && r < 1) GOAL.ty += (yUnder(cx, cy) - GOAL.ty) * (1 - r) * 0.9;
+  clampGoal(); camAnim = null;
+}
+canvas.addEventListener('wheel', (ev) => { ev.preventDefault(); const d = ev.deltaMode === 1 ? ev.deltaY * 16 : ev.deltaY; zoomBy(Math.exp(Math.max(-0.5, Math.min(0.5, d * 0.0013))), ev.clientX, ev.clientY); }, { passive: false });
+canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+const PTR = new Map(); let pinch = null;
+canvas.addEventListener('pointerdown', (ev) => { canvas.setPointerCapture(ev.pointerId); PTR.set(ev.pointerId, { x: ev.clientX, y: ev.clientY, b: ev.button, sh: ev.shiftKey }); if (PTR.size === 2) { const [a, b] = [...PTR.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), my: (a.y + b.y) / 2 }; } });
+canvas.addEventListener('pointermove', (ev) => {
+  const p = PTR.get(ev.pointerId); if (!p) return; const dx = ev.clientX - p.x, dy = ev.clientY - p.y; p.x = ev.clientX; p.y = ev.clientY; camAnim = null;
+  if (PTR.size >= 2) {
+    const [a, b] = [...PTR.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y), my = (a.y + b.y) / 2;
+    if (pinch) { zoomBy(pinch.d / Math.max(10, d), (a.x + b.x) / 2, my); GOAL.ty += (my - pinch.my) * pxToWorld(); clampGoal(); }
+    pinch = { d, my }; return;
+  }
+  if (p.b === 2 || p.b === 1 || p.sh) { GOAL.ty += dy * pxToWorld(); clampGoal(); }
+  else { GOAL.yaw -= dx * 0.0065; GOAL.pitch += dy * 0.005; clampGoal(); }
+});
+const endPtr = (ev) => { PTR.delete(ev.pointerId); if (PTR.size < 2) pinch = null; };
+canvas.addEventListener('pointerup', endPtr); canvas.addEventListener('pointercancel', endPtr);
+scene.add(new THREE.HemisphereLight(0xeef4ff, 0x30283a, 1.25));
+const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(1.5, 3, 2.5); scene.add(key);
+const rim = new THREE.DirectionalLight(0x9fc4ff, 0.7); rim.position.set(-2, 1.5, -2.5); scene.add(rim);
+const fillL = new THREE.DirectionalLight(0xffe8d8, 0.35); fillL.position.set(0, -1, 2); scene.add(fillL);
+const floor = new THREE.Mesh(new THREE.CircleGeometry(0.42, 64), new THREE.MeshBasicMaterial({ color: 0x7aa7ff, transparent: true, opacity: 0.06 }));
+floor.rotation.x = -PI / 2; scene.add(floor);
+const ring = new THREE.Mesh(new THREE.RingGeometry(0.415, 0.42, 96), new THREE.MeshBasicMaterial({ color: 0x7aa7ff, transparent: true, opacity: 0.25 }));
+ring.rotation.x = -PI / 2; ring.position.y = 0.001; scene.add(ring);
+let body = new THREE.Group(); scene.add(body);
+
+// ---------- Géométrie ----------
+const Y = new THREE.Vector3(0, 1, 0);
+function place(g, s) {
+  if (s.sy || s.sz) g.scale(1, s.sy || 1, s.sz || 1);
+  if (s.rz) g.rotateZ(s.rz);
+  if (s.rot) g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(...s.rot)));
+  g.translate(...s.p); return g;
+}
+function align(g, a, b) {
+  const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A); const L = d.length();
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(Y, d.normalize()));
+  g.translate((A.x + B.x) / 2, (A.y + B.y) / 2, (A.z + B.z) / 2); return g;
+}
+function ribbon(A, B) {
+  const n = A.length, pos = [], uv = [], idx = [];
+  for (let i = 0; i < n; i++) { pos.push(...A[i], ...B[i]); uv.push(i / (n - 1), 0, i / (n - 1), 1); }
+  for (let i = 0; i < n - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+function geom(s) {
+  let g;
+  switch (s.t) {
+    case 'e': g = new THREE.SphereGeometry(1, 22, 14); g.scale(...s.s); return place(g, s);
+    case 's': { const [ps, pl] = s.phi || [0, TAU]; const [ts, tl] = s.th || [0, PI]; g = new THREE.SphereGeometry(1, 36, 22, ps, pl, ts, tl); if (s.ax === 'z') g.rotateX(PI / 2); g.scale(...s.s); return place(g, s); }
+    case 'c': { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]); g = Array.isArray(s.r) ? new THREE.CylinderGeometry(s.r[1], s.r[0], L, 12, 1) : new THREE.CapsuleGeometry(s.r, L, 3, 10); return align(g, s.a, s.b); }
+    case 'f': { const L = Math.hypot(s.b[0] - s.a[0], s.b[1] - s.a[1], s.b[2] - s.a[2]); g = new THREE.SphereGeometry(1, 16, 12); g.scale(s.w, L / 2, s.d); return align(g, s.a, s.b); }
+    case 't': { const cv = new THREE.CatmullRomCurve3(s.pts.map(p => new THREE.Vector3(...p))); const L = cv.getLength(); return new THREE.TubeGeometry(cv, Math.max(6, Math.min(160, Math.round(L * 260))), s.r, s.r > 0.004 ? 10 : 6, false); }
+    case 'o': g = new THREE.TorusGeometry(s.R, s.r, 8, 36, s.arc || TAU); return place(g, s);
+    case 'b': g = new THREE.BoxGeometry(s.s[0] * 2, s.s[1] * 2, s.s[2] * 2); return place(g, s);
+    case 'cy': g = new THREE.CylinderGeometry(s.r, s.r, s.h, 28, 1, !s.closed, s.ts || 0, s.tl || TAU); return place(g, s);
+    case 'k': g = new THREE.ConeGeometry(s.r, s.h, s.seg || 14, 1, !!s.open); return place(g, s);
+    case 'ic': g = new THREE.IcosahedronGeometry(s.r, 0); return place(g, s);
+    case 'rb': return ribbon(s.A, s.B);
+  }
+}
+const lerp = (a, b, t) => a + (b - a) * Math.max(0, Math.min(1, t));
+// Silhouette féminine : bassin élargi, épaules affinées, galbe mammaire (appliqué au modèle masculin réel)
+const NIP = MANI.nip;
+function femWarpPos(p, breast) {
+  for (let i = 0; i < p.count; i++) {
+    let x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    if (breast) for (const n of NIP) {
+      const dx = (x - (n[0] - Math.sign(n[0]) * 0.006)) / 0.072, dy = (y - (n[1] - 0.004)) / 0.068, d2 = dx * dx + dy * dy;
+      if (d2 < 4 && z > n[2] - 0.07) { const w = Math.exp(-d2 * 1.6) * Math.min(1, (z - (n[2] - 0.07)) / 0.05); z += 0.042 * w; y -= 0.008 * w; }
+    }
+    const ax = Math.abs(x); const arm = (y > 1.1 && y < 1.47 && ax > 0.165) || (y <= 1.1 && y > 0.6 && ax > 0.2);
+    let k; if (arm) k = 0.93; else if (y > 1.5) k = 1; else if (y > 1.42) k = lerp(0.94, 1, (y - 1.42) / 0.08); else if (y > 1.2) k = 0.94; else if (y > 1.0) k = lerp(1.07, 0.94, (y - 1.0) / 0.2); else if (y > 0.45) k = 1.07; else k = lerp(1, 1.07, (y - 0.3) / 0.15);
+    p.setXYZ(i, x * k, y, z);
+  }
+  p.needsUpdate = true;
+}
+const BREAST = new Set(['Peau', 'Glandes mammaires', 'Mamelons', 'Aréoles']);
+function femWarp(g, el) { femWarpPos(g.attributes.position, el && (el.cat === 13 || el.cat === 14 || BREAST.has(el.n))); g.computeVertexNormals(); }
+function strip(g) { // homogénéise les attributs pour la fusion
+  for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+  if (!g.index) { const a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(i); g.setIndex(a); }
+  return g;
+}
+function shade(hex, n) { const c = new THREE.Color(hex); const hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, hsl.s, Math.min(0.92, Math.max(0.08, hsl.l + n))); return c; }
+function hash(s) { let h = 0; for (const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return h; }
+
+// ---------- Maillages anatomiques réels (Z-Anatomy / BodyParts3D, allégés) ----------
+const REAL = [];
+async function loadReal(onp) {
+  const r = await fetch('anatomie.b64.txt'); if (!r.ok) throw new Error('HTTP ' + r.status);
+  const total = MANI.b64 || 0; const rd = r.body.getReader(); const parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(total ? Math.min(0.95, got / total) : 0.5); }
+  const raw = new Uint8Array(got); { let o = 0; for (const p of parts) { raw.set(p, o); o += p.length; } }
+  const bin = atob(new TextDecoder().decode(raw).trim()); let u8 = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+  if (u8[0] === 0x1f && u8[1] === 0x8b) u8 = new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+  const ab = u8.buffer; let off = 0; const lo = MANI.lo, sp = MANI.span;
+  for (const e of MANI.pieces) {
+    off = (off + 3) & ~3; const q = new Uint16Array(ab, off, e.nv * 3); off += e.nv * 6;
+    off = (off + 3) & ~3; const n3 = e.nt * 3; const idx = e.i32 ? new Uint32Array(ab.slice(off, off + n3 * 4)) : new Uint16Array(ab.slice(off, off + n3 * 2)); off += n3 * (e.i32 ? 4 : 2);
+    let ten = null; if (e.ten) { const nb = Math.ceil(e.nv / 8); const bits = new Uint8Array(ab, off, nb); off += nb; ten = new Uint8Array(e.nv); for (let i = 0; i < e.nv; i++) ten[i] = (bits[i >> 3] >> (7 - (i & 7))) & 1; }
+    const pos = new Float32Array(e.nv * 3); for (let i = 0; i < e.nv; i++) { pos[i * 3] = lo[0] + q[i * 3] / 65535 * sp[0]; pos[i * 3 + 1] = lo[1] + q[i * 3 + 1] / 65535 * sp[1]; pos[i * 3 + 2] = lo[2] + q[i * 3 + 2] / 65535 * sp[2]; }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); g.computeVertexNormals();
+    REAL.push({ e, g, ten });
+  }
+}
+const TENDON = new THREE.Color('#efe6d2');
+let meshes = [], elMeshes = new Map(), SEX = 'M';
+const bvhCache = new WeakSet();
+function mkMesh(el, g, col, extraTags, sheet, ten, ov) {
+  const base = col || el.col || (el.cat === 13 ? CATS[13].col : shade(CATS[el.cat].col, ((hash(el.n) % 7) - 3) * 0.025).getStyle());
+  const skin = el.cat === 13 && !el.col && !col;
+  const mat = skin ? new THREE.MeshPhysicalMaterial({ color: base, roughness: 0.58, metalness: 0, sheen: 0.55, sheenColor: new THREE.Color('#ff9f86'), sheenRoughness: 0.45, clearcoat: 0.06, clearcoatRoughness: 0.55, emissive: new THREE.Color('#3a1208'), emissiveIntensity: 0.18, side: THREE.DoubleSide })
+    : new THREE.MeshStandardMaterial({ color: ten ? 0xffffff : base, vertexColors: !!ten, roughness: el.cat === 15 ? 0.25 : el.cat === 4 ? 0.7 : 0.55, metalness: el.cat === 15 ? 0.15 : 0, side: THREE.DoubleSide, flatShading: el.cat === 15 });
+  if (ov) { mat.polygonOffset = true; mat.polygonOffsetFactor = -2; mat.polygonOffsetUnits = -6; }
+  if (ten) { const c = new THREE.Color(base); const a = new Float32Array(ten.length * 3); for (let i = 0; i < ten.length; i++) { const cc = ten[i] ? TENDON : c; a[i * 3] = cc.r; a[i * 3 + 1] = cc.g; a[i * 3 + 2] = cc.b; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+  const m = new THREE.Mesh(g, mat);
+  const tags = new Set([el.n, ...ancestors(el.n)]); for (const tg of (extraTags || [])) { tags.add(tg); ancestors(tg).forEach(a => tags.add(a)); }
+  m.userData = { el, tags, sheet: sheet ?? el.sheet };
+  if (g.computeBoundsTree && !bvhCache.has(g)) { g.computeBoundsTree(); bvhCache.add(g); }
+  body.add(m); meshes.push(m);
+  for (const tg of tags) { if (!elMeshes.has(tg)) elMeshes.set(tg, []); elMeshes.get(tg).push(m); }
+}
+function build(sex) {
+  scene.remove(body); body.traverse(o => { if (o.isMesh) { if (!o.userData.keep) o.geometry.dispose(); o.material.dispose(); } });
+  body = new THREE.Group(); scene.add(body); meshes = []; elMeshes = new Map();
+  for (const r of REAL) {
+    const el = byName.get(r.e.el); if (!el || (el.sex && el.sex !== sex) || (r.e.sex && r.e.sex !== sex)) continue;
+    let g = r.g; if (sex === 'F') { g = r.g.clone(); femWarp(g, el); }
+    mkMesh(el, g, r.e.col, r.e.tags, r.e.sheet, r.ten, r.e.ov); if (sex !== 'F') meshes[meshes.length - 1].userData.keep = true;
+  }
+  for (const el of EL) {
+    if (el.sex && el.sex !== sex) continue;
+    const groups = new Map();
+    for (const s of (MANI.proc[el.n] || [])) {
+      if (s.sex && s.sex !== sex) continue;
+      const key = (s.tags || []).join('|') + '#' + (s.col || '');
+      let g = geom(s); const list = [g]; if (s.m) list.push(g.clone().scale(-1, 1, 1));
+      for (const gg of list) { if (sex === 'F') femWarp(gg, el); if (!groups.has(key)) groups.set(key, { s, gs: [] }); groups.get(key).gs.push(strip(gg)); }
+    }
+    for (const { s, gs } of groups.values()) {
+      const g = gs.length > 1 ? mergeGeometries(gs) : gs[0]; gs.forEach(x => { if (x !== g) x.dispose(); });
+      mkMesh(el, g, s.col, s.tags, undefined, null);
+    }
+  }
+  body.scale.setScalar(sex === 'F' ? 0.96 : 1);
+  SEX = sex; applyVis(); renderList(); updateSexBtn();
+}
+
+// ---------- États d'affichage ----------
+// Illustrations des catégories (dessinées sur mesure, une couleur par catégorie)
+const ICONS = {
+  1: '<path d="M9 4.5a3 3 0 0 0-3 3 3 3 0 0 0-1.5 5.3A3 3 0 0 0 8 17.5h1.5V20M15 4.5a3 3 0 0 1 3 3 3 3 0 0 1 1.5 5.3 3 3 0 0 1-3.5 4.7h-1.5V20M12 4.2v12M9 9.5h3M12 13h3"/>',
+  2: '<path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r=".6" fill="currentColor"/>',
+  3: '<path d="M12 7v10M12 10c-1.5-4-7-4.5-7 .5s4.5 6.5 7 3.5M12 10c1.5-4 7-4.5 7 .5s-4.5 6.5-7 3.5M10 4h4"/>',
+  4: '<path d="M8.3 10.6 13.4 15.7a2.3 2.3 0 1 0 3 3 2.3 2.3 0 1 0 2.6-3.1 2.3 2.3 0 0 0-3-.6L10.6 8.3a2.3 2.3 0 0 0-.6-3 2.3 2.3 0 1 0-3.1 2.6 2.3 2.3 0 1 0 1.4 2.7z"/>',
+  5: '<path d="M4 18.5c2.2-1 3.2-4 4.3-7S12.5 5 16.3 5c2.1 0 3.4 1 3.4 2.5S18.4 10 16.2 10c-2.6 0-3.1 3.1-5.1 5.6S6 19.6 4 18.5z"/><path d="M9.6 12.6l2.2 1.9M12.3 9.7l2 1.8"/>',
+  6: '<path d="M12 20s-7.5-4.6-7.5-10.2A4.2 4.2 0 0 1 12 7.2a4.2 4.2 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/><path d="M7.5 11.5h2.5l1.2-2 1.8 4 1.2-2h2.3"/>',
+  7: '<path d="M4 20c3-3 4.5-6 8-8s5-5 8-8"/><circle cx="7" cy="16.6" r="2" fill="currentColor" fill-opacity=".25"/><circle cx="12.2" cy="12" r="2" fill="currentColor" fill-opacity=".25"/><circle cx="17.2" cy="7.2" r="2" fill="currentColor" fill-opacity=".25"/>',
+  8: '<path d="M12 3.5V11M12 11c-1 0-2 .8-2.4 1.6M12 11c1 0 2 .8 2.4 1.6M9 7C6 7.5 4 12.8 4 16.8c0 2.1 1.6 3 3.2 2.5 1.6-.4 2.8-1.6 2.8-3.6V8.8C10 8 9.6 7 9 7zM15 7c3 .5 5 5.8 5 9.8 0 2.1-1.6 3-3.2 2.5-1.6-.4-2.8-1.6-2.8-3.6V8.8c0-.8.4-1.8 1-1.8z"/>',
+  9: '<path d="M10 3v4.2c0 2-3.2 3-3.2 7A5.8 5.8 0 0 0 12.6 20c3 0 5.2-2 5.2-4.4 0-2-1.5-3.1-3.4-3.1-2 0-2.6-1.4-2.6-3V3"/><path d="M12.6 20c0 1 .6 1.6 1.6 1.6"/>',
+  10: '<path d="M8.5 4C5.8 4 4 7 4 11.5S5.8 20 8.5 20s3.3-2.4 2.8-4.4-1.4-2-1.4-3.6 1.6-2.2 1.6-3.8S10.6 4 8.5 4z"/><path d="M11.5 12h3a2 2 0 0 1 2 2v6"/>',
+  11: '<path d="M4.5 6.5c2.5 0 3.5 1 4.5 2.5h6c1-1.5 2-2.5 4.5-2.5M9 9c0 3.2 1 5 3 5s3-1.8 3-5M12 14v6M10 20h4"/><circle cx="4" cy="6.5" r="1.4"/><circle cx="20" cy="6.5" r="1.4"/>',
+  12: '<circle cx="10" cy="14" r="5.5"/><path d="M14 10l6-6M15 4h5v5"/>',
+  13: '<path d="M3 8.5c3-2.2 6 2.2 9 0s6 2.2 9 0M3 13.5h18M3 19h18M8 13.5V19M16 13.5V19M12 8V3.5M8.5 7.5 7.5 4M15.5 7.5l1-3.5"/>',
+  14: '<circle cx="11" cy="4.6" r="2"/><path d="M11 7v6.5M7 10h8M11 13.5 8.8 20M11 13.5l2.2 6.5"/><circle cx="18.5" cy="16.5" r="2.6"/><circle cx="18.5" cy="16.5" r=".5" fill="currentColor"/>',
+  15: '<path d="M8 3.8l4 2.3v4.6L8 13 4 10.7V6.1zM16 11l4 2.3v4.6l-4 2.3-4-2.3v-4.6z"/><circle cx="8" cy="8.4" r="1.2"/><circle cx="16" cy="15.6" r="1.2"/>',
+};
+const ico = (c, big) => `<span class="ico${big ? ' big' : ''}" style="--c:${CATS[c].col}"><svg viewBox="0 0 24 24">${ICONS[c]}</svg></span>`;
+// Catégories rangées de la surface vers la profondeur
+const DEPTH = [
+  { n: 'Surface', d: 'ce qui se voit de l’extérieur', cats: [13] },
+  { n: 'Muscles', d: 'juste sous la peau', cats: [5] },
+  { n: 'Squelette', d: 'la charpente et les articulations', cats: [4] },
+  { n: 'Organes', d: 'dans la tête, le thorax et l’abdomen', cats: [2, 8, 9, 10, 11, 12, 3] },
+  { n: 'Réseaux', d: 'vaisseaux et nerfs qui parcourent le corps', cats: [6, 7, 1] },
+];
+const CAT_ORDER = DEPTH.flatMap(g => g.cats);
+const ORGS = [2, 8, 9, 10, 11, 12, 3];
+const PRESETS = [
+  { k: 'peau', n: 'Peau', ic: 13, set: { 13: 'v', 2: 'v', 11: 'v', 12: 'v' } },
+  { k: 'muscles', n: 'Muscles', ic: 5, set: { 5: 'v', 4: 'v', 2: 'v' } },
+  { k: 'squelette', n: 'Squelette', ic: 4, set: { 4: 'v' } },
+  { k: 'organes', n: 'Organes', ic: 9, set: { 4: 't', ...Object.fromEntries(ORGS.map(c => [c, 'v'])) } },
+  { k: 'reseaux', n: 'Vaisseaux et nerfs', ic: 6, set: { 4: 't', 6: 'v', 7: 'v', 1: 'v' } },
+  { k: 'tout', n: 'Tout', ic: 0, set: Object.fromEntries([...Array(15).keys()].map(i => [i + 1, i + 1 === 5 ? 't' : i + 1 === 13 || i + 1 === 14 ? 'h' : 'v'])) },
+];
+const catMode = {};
+function applyPreset(k) { const p = PRESETS.find(x => x.k === k); for (let i = 1; i <= 15; i++) catMode[i] = p.set[i] || 'h'; }
+function currentPreset() { return PRESETS.find(p => { for (let i = 1; i <= 15; i++) if ((p.set[i] || 'h') !== catMode[i]) return false; return true; })?.k; }
+applyPreset('organes');
+let selected = null, isolate = false, hoverMesh = null; const flashes = new Map();
+function selSet() { return new Set(selected ? (elMeshes.get(selected) || []) : []); }
+let REVEAL = null;
+function applyVis() {
+  const S = selSet();
+  for (const m of meshes) {
+    const el = m.userData.el, mode = catMode[el.cat], fl = flashes.get(m), inSel = S.has(m);
+    const sh = m.userData.sheet; let op = mode === 't' ? 0.13 : sh ? 0.4 : 1;
+    let vis = mode !== 'h';
+    if (isolate && selected) { if (inSel) { vis = true; op = Math.max(op, sh ? 0.5 : 1); } else { op = Math.min(op, 0.025); } }
+    if (REVEAL) { if (REVEAL.has(m)) { vis = true; op = 1; } else op = Math.min(op, 0.1); }
+    if (fl) { vis = true; op = Math.max(op, 0.95); }
+    else if (inSel && mode === 't') op = 0.85;
+    m.visible = vis; m.material.opacity = op; m.material.transparent = op < 1; m.material.depthWrite = op >= 0.99; m.renderOrder = op < 1 ? 2 : 0;
+    const em = m.material.emissive;
+    if (fl) em.set(fl.col), m.material.emissiveIntensity = fl.k;
+    else if (inSel) em.set(0x2f7bff), m.material.emissiveIntensity = 0.65;
+    else if (m === hoverMesh) em.set(0xffffff), m.material.emissiveIntensity = 0.18;
+    else if (m.material.isMeshPhysicalMaterial) em.set(0x3a1208), m.material.emissiveIntensity = 0.18;
+    else em.set(0x000000);
+  }
+}
+
+// ---------- Panneau gauche : calques ----------
+const MODES = [['v', 'Visible', '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'],
+['t', 'Transparent', '<svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" stroke-dasharray="3 3"/><circle cx="12" cy="12" r="3" stroke-dasharray="2 2"/></svg>'],
+['h', 'Effacé', '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/></svg>']];
+function seg(id, cur) { return `<div class="seg" data-c="${id}">${MODES.map(([k, l, ic]) => `<button data-m="${k}" class="${cur === k ? 'on' : ''}" title="${l}" aria-label="${l}">${ic}</button>`).join('')}</div>`; }
+const LAYERS_ICON = '<svg viewBox="0 0 24 24"><path d="M12 3 3 8l9 5 9-5-9-5zM3 12.5l9 5 9-5M3 17l9 5 9-5"/></svg>';
+function renderLayers() {
+  const cur = currentPreset();
+  const all = Object.values(catMode); const same = all.every(v => v === all[0]) ? all[0] : null;
+  let h = `<div class="sect"><div class="stitle">Que voulez-vous voir ?</div><div class="presets">` +
+    PRESETS.map((p, i) => `<button data-p="${p.k}" class="${cur === p.k ? 'on' : ''}">${p.ic ? ico(p.ic) : `<span class="ico" style="--c:#9fb4e8">${LAYERS_ICON}</span>`}<span>${i < 5 ? `<small>${i + 1}</small>` : ''}${p.n}</span></button>`).join('') +
+    `</div></div>`;
+  h += `<div class="lrow all"><span class="lname"><b>Toutes les catégories</b></span>${seg('all', same)}</div>`;
+  DEPTH.forEach((g, gi) => {
+    h += `<div class="ghead"><span class="gnum">${gi + 1}</span><span><b>${g.n}</b> · ${g.d}</span></div>`;
+    h += g.cats.map(c => `<div class="lrow ${(c === 11 && SEX === 'M') || (c === 12 && SEX === 'F') ? 'na' : ''}" title="${(c === 11 && SEX === 'M') ? 'Disponible sur le corps féminin' : (c === 12 && SEX === 'F') ? 'Disponible sur le corps masculin' : ''}">${ico(c)}<span class="lname">${CATS[c].n}</span>${seg(c, catMode[c])}</div>`).join('');
+  });
+  $('#layers').innerHTML = h;
+}
+$('#layers').addEventListener('click', (ev) => {
+  const p = ev.target.closest('button[data-p]'); if (p) { applyPreset(p.dataset.p); renderLayers(); applyVis(); if (selected) renderCard(); return; }
+  const b = ev.target.closest('button[data-m]'); if (!b) return; const c = b.parentElement.dataset.c, m = b.dataset.m;
+  if (c === 'all') for (let i = 1; i <= 15; i++) catMode[i] = m; else catMode[c] = m;
+  renderLayers(); applyVis(); if (selected) renderCard();
+});
+
+// ---------- Panneau droit : liste de révision ----------
+let openCats = new Set();
+const AVAIL = { M: new Set(), F: new Set() };
+function computeAvail() {
+  for (const s of ['M', 'F']) for (const el of EL) {
+    if (el.sex && el.sex !== s) continue;
+    const ok = REAL.some(r => (r.e.el === el.n || (r.e.tags || []).includes(el.n)) && (!r.e.sex || r.e.sex === s) && !(byName.get(r.e.el)?.sex && byName.get(r.e.el).sex !== s)) || (MANI.proc[el.n] || []).some(p => !p.sex || p.sex === s) || Object.values(MANI.proc).some(L => L.some(p => (p.tags || []).includes(el.n) && (!p.sex || p.sex === s)));
+    if (ok) AVAIL[s].add(el.n);
+  }
+  // un élément « parent » (Cœur, Foie…) existe sur un corps si l'un de ses sous-éléments y existe
+  const has = (n, s) => AVAIL[s].has(n) || (kids.get(n) || []).some(k => has(k.n, s));
+  for (const s of ['M', 'F']) for (const el of EL) if (!(el.sex && el.sex !== s) && has(el.n, s)) AVAIL[s].add(el.n);
+}
+const onlySex = (n) => AVAIL.F.has(n) && !AVAIL.M.has(n) ? 'F' : AVAIL.M.has(n) && !AVAIL.F.has(n) ? 'M' : null;
+function available(n) { const el = byName.get(n); if (el.sex && el.sex !== SEX) return false; return (elMeshes.get(n) || []).length > 0; }
+function depth(n) { return ancestors(n).length; }
+function renderList() {
+  const q = norm($('#search').value.trim());
+  let html = '';
+  DEPTH.forEach((g, gi) => {
+    let part = '';
+    for (const ci of g.cats) {
+      const items = EL.filter(e => e.cat === ci); const shown = q ? items.filter(e => norm(e.n).includes(q)) : items;
+      if (!shown.length) continue;
+      const open = q || openCats.has(ci);
+      part += `<details data-c="${ci}" ${open ? 'open' : ''}><summary>${ico(ci)}<span>${CATS[ci].n}</span><span class="cnt">${items.length}</span><svg class="chev" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></summary><ul>` +
+        shown.map(e => { const av = available(e.n), d = q ? 0 : Math.min(depth(e.n), 3); return `<li class="it ${av ? '' : 'na'} ${selected === e.n ? 'sel' : ''} ${d ? '' : 'top'}" data-n="${e.n.replace(/"/g, '&quot;')}" style="padding-left:${12 + d * 16}px">${d ? '<span class="br"></span>' : ''}<span class="nm">${e.n}</span>${av ? '' : `<em>${e.sex === 'F' ? 'corps féminin' : e.sex === 'M' ? 'corps masculin' : ''}</em>`}</li>`; }).join('') + '</ul></details>';
+    }
+    if (part) html += `<div class="ghead"><span class="gnum">${gi + 1}</span><span><b>${g.n}</b> · ${g.d}</span></div>` + part;
+  });
+  $('#list').innerHTML = html || '<p class="empty">Aucun résultat.</p>';
+}
+$('#search').addEventListener('input', renderList);
+$('#list').addEventListener('toggle', (ev) => { const d = ev.target; if (d.tagName === 'DETAILS' && !$('#search').value) { d.open ? openCats.add(+d.dataset.c) : openCats.delete(+d.dataset.c); } }, true);
+$('#list').addEventListener('click', (ev) => { const li = ev.target.closest('li.it'); if (!li || li.classList.contains('na')) return; select(li.dataset.n, true); });
+
+// ---------- Sélection / fiche ----------
+function select(n, focus) {
+  selected = n; isolate = isolate && !!n; applyVis(); renderList(); renderCard();
+  if (n) {
+    openCats.add(byName.get(n).cat);
+    const li = [...document.querySelectorAll('#list li.it')].find(x => x.dataset.n === n);
+    if (li) { li.closest('details').open = true; li.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+    if (focus) focusOn(n);
+  }
+}
+function renderCard() {
+  const card = $('#card'); if (!selected || MODE !== 'rev') { card.hidden = true; return; }
+  const el = byName.get(selected); const anc = ancestors(selected).reverse(); const ch = kids.get(selected) || [];
+  const hidden = catMode[el.cat] === 'h';
+  card.hidden = false;
+  card.innerHTML = `<div class="crumbs">${anc.map(a => `<a data-n="${a}">${a}</a>`).join(' › ')}</div><h2>${el.n}</h2>
+  <div class="meta">${ico(el.cat)}${CATS[el.cat].n}<span class="sep">·</span>${[...el.reg].map(r => REGIONS[r]).join(', ')}</div>
+  ${hidden ? `<p class="warn">Sa catégorie est masquée : la structure n'apparaît qu'en surbrillance. <a data-act="show">Afficher la catégorie</a></p>` : ''}
+  ${ch.length ? `<div class="sub">Se compose de :</div>` : ''}
+  ${ch.length ? `<div class="chips">${ch.map(k => `<button data-n="${k.n}" ${available(k.n) ? '' : 'disabled'}>${k.n}</button>`).join('')}</div>` : ''}
+  <div class="acts"><button data-act="focus">Centrer</button><button data-act="iso" class="${isolate ? 'on' : ''}">${isolate ? 'Tout réafficher' : 'Isoler'}</button><button data-act="close">Fermer</button></div>`;
+}
+$('#card').addEventListener('click', (ev) => {
+  const a = ev.target.closest('[data-n]'); if (a) { select(a.dataset.n, true); return; }
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const act = b.dataset.act;
+  if (act === 'focus') focusOn(selected); if (act === 'close') select(null);
+  if (act === 'iso') { isolate = !isolate; applyVis(); renderCard(); if (isolate) focusOn(selected); }
+  if (act === 'show') { catMode[byName.get(selected).cat] = 'v'; renderLayers(); applyVis(); renderCard(); }
+});
+
+// ---------- Caméra ----------
+let camAnim = null;
+function boxOf(n) { const b = new THREE.Box3(); for (const m of (elMeshes.get(n) || [])) b.expandByObject(m); return b; }
+function focusOn(n, mult = 1) {
+  const b = boxOf(n); if (b.isEmpty()) return; const ctr = b.getCenter(new THREE.Vector3()); const sz = b.getSize(new THREE.Vector3());
+  const r = Math.max(0.035, sz.length() / 2); const h = Math.hypot(ctr.x, ctr.z);
+  // élément décentré (main, pied…) : on tourne autour de l'axe pour lui faire face
+  if (h > 0.1 && Math.max(sz.x, sz.z) < 0.6 * h * 2) GOAL.yaw = Math.atan2(ctr.x, ctr.z);
+  GOAL.ty = ctr.y; GOAL.pitch = Math.max(-0.4, Math.min(0.4, GOAL.pitch));
+  GOAL.dist = Math.min(4, h + (r * 1.25 * mult) / Math.tan(camera.fov * PI / 360) + 0.05);
+  GOAL.ty = ctr.y - GOAL.dist * Math.tan(camera.fov * PI / 360) * 0.22; clampGoal(); camAnim = null;
+}
+function view(name) {
+  const s = body.scale.x;
+  const V = { face: [0, 0.03, 3.2, 0.92], dos: [PI, 0.03, 3.2, 0.92], gauche: [PI / 2, 0.03, 3.2, 0.92], droite: [-PI / 2, 0.03, 3.2, 0.92], tete: [0.32, 0.06, 0.78, 1.6] }[name];
+  GOAL.yaw = V[0]; GOAL.pitch = V[1]; GOAL.dist = V[2]; GOAL.ty = V[3] * s; clampGoal(); camAnim = null;
+}
+document.querySelectorAll('#views button').forEach(b => b.addEventListener('click', () => view(b.dataset.v)));
+
+// ---------- Survol / clic (avec traversée des couches) ----------
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2(); let down = null, last = null;
+// seuls les éléments visibles (opaques) sont cliquables ; une enveloppe fine d'une catégorie visible reste cliquable
+function clickable(m) { if (REVEAL) return REVEAL.has(m); if (!m.visible || m.material.opacity <= 0.06) return false; if (m.material.opacity >= 0.99) return true; return !!m.userData.sheet && catMode[m.userData.el.cat] === 'v' && !(isolate && selected); }
+function hits(ev) {
+  const r = canvas.getBoundingClientRect(); ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const hs = ray.intersectObjects(meshes.filter(clickable), false);
+  const seen = new Set(), op = [], tr = [];
+  for (const h of hs) { if (seen.has(h.object)) continue; seen.add(h.object); (h.object.material.opacity >= 0.99 ? op : tr).push(h.object); }
+  return [...op, ...tr];
+}
+canvas.addEventListener('pointerdown', (ev) => { down = { x: ev.clientX, y: ev.clientY }; });
+canvas.addEventListener('pointermove', (ev) => {
+  if (MODE !== 'rev' || ev.buttons) { tip.hidden = true; return; }
+  if (performance.now() - (window.__lastHit || 0) < 40) return; window.__lastHit = performance.now();
+  const hs = hits(ev); const m = hs[0] || null;
+  if (m !== hoverMesh) { hoverMesh = m; applyVis(); }
+  if (m) { tip.hidden = false; tip.innerHTML = `${ico(m.userData.el.cat)}<span><b>${m.userData.el.n}</b><small>${CATS[m.userData.el.cat].n}</small></span>`; tip.style.left = ev.clientX + 14 + 'px'; tip.style.top = ev.clientY + 12 + 'px'; } else tip.hidden = true;
+});
+canvas.addEventListener('pointerleave', () => { tip.hidden = true; if (hoverMesh) { hoverMesh = null; applyVis(); } });
+canvas.addEventListener('pointerup', (ev) => {
+  if (!down || Math.hypot(ev.clientX - down.x, ev.clientY - down.y) > 5 || ev.button !== 0) return;
+  const hs = hits(ev);
+  let i = 0;
+  if (last && Math.hypot(ev.clientX - last.x, ev.clientY - last.y) < 6 && performance.now() - last.t < 4000 && hs.length && hs.map(o => o.id).join() === last.ids) i = (last.i + 1) % hs.length;
+  last = { x: ev.clientX, y: ev.clientY, t: performance.now(), i, ids: hs.map(o => o.id).join() };
+  const m = hs[i];
+  if (i > 0) toast(`Couche ${i + 1}/${hs.length} : ${m.userData.el.n}`, 'info', 1400);
+  if (MODE === 'rev') { if (m) select(m.userData.el.n, false); else if (selected) select(null); }
+  else if (G.on && m) gameClick(m);
+});
+const tip = $('#tip');
+
+// ---------- Mode / sexe ----------
+let MODE = 'rev';
+function setMode(m) {
+  MODE = m; document.body.dataset.mode = m;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.mode === m));
+  if (m === 'game') { select(null); openSetup(); } else { endGame(true); $('#setup').hidden = true; if (SAVED_CATS) { Object.assign(catMode, SAVED_CATS); SAVED_CATS = null; renderLayers(); applyVis(); } renderCard(); }
+}
+document.querySelectorAll('#tabs button').forEach(b => b.addEventListener('click', () => {
+  if (b.dataset.mode === 'rev' && G.on) {
+    b.classList.remove('shake'); void b.offsetWidth; b.classList.add('shake');
+    toast('Terminez la partie pour revenir à la révision.', 'warn', 1600); return;
+  }
+  setMode(b.dataset.mode);
+}));
+function updTabs() { $('#tabs button[data-mode=rev]').classList.toggle('locked', !!G.on); updSexBlock(); }
+function updateSexBtn() {
+  const f = SEX === 'F'; $('#sexbtn .lbl').textContent = f ? 'Corps féminin' : 'Corps masculin';
+  $('#sexbtn .sw').innerHTML = f ? '<svg viewBox="0 0 24 24"><circle cx="12" cy="9" r="5.5"/><path d="M12 14.5V22M8.5 18.5h7"/></svg>' : '<svg viewBox="0 0 24 24"><circle cx="10" cy="14" r="5.5"/><path d="M14 10l7-7M15 3h6v6"/></svg>';
+  $('#sexbtn').classList.toggle('f', f); renderLayers(); if (typeof updSexBlock === 'function') updSexBlock();
+}
+$('#sexbtn').addEventListener('click', () => {
+  if (G.on && !G.lock) { const o = onlySex(G.q[G.i]); if (o && o === SEX) { toast(`« ${G.q[G.i]} » n’existe que sur le corps ${o === 'F' ? 'féminin' : 'masculin'}.`, 'bad', 1800); return; } }
+  const keep = selected; selected = null; build(SEX === 'M' ? 'F' : 'M');
+  if (keep && available(keep)) select(keep, false); else renderCard();
+});
+
+// ---------- Toasts ----------
+let toastT = null;
+function toast(msg, kind = 'info', ms = 1800) { const t = $('#toast'); t.textContent = msg; t.className = 'show ' + kind; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', ms); }
+
+// ---------- Jeu ----------
+const G = { on: false };
+let SAVED_CATS = null;
+const LVDESC = {
+  facile: 'Seule la catégorie de la structure demandée est affichée, sur le bon corps.',
+  inter: 'Toute la grande famille de la structure est affichée (ex. tous les organes), sur le bon corps.',
+  expert: 'Rien n’est réglé pour vous : catégories et corps sont à choisir vous-même.',
+};
+const ALLCATS = () => DEPTH.flatMap(g => g.cats);
+const gsel = { cats: new Set(ALLCATS()), regs: new Set(['T', 'R', 'S', 'I']), n: '20', sex: 'M', level: 'facile' };
+try { const s = JSON.parse(localStorage.getItem('paf3d.jeu') || 'null'); if (s) Object.assign(gsel, { cats: new Set(s.cats.filter(c => ALLCATS().includes(c))), regs: new Set(s.regs), n: s.n, sex: s.sex || 'M', level: s.level || (s.expert ? 'expert' : 'facile') }); } catch (e) {}
+function saveSel() { try { localStorage.setItem('paf3d.jeu', JSON.stringify({ cats: [...gsel.cats], regs: [...gsel.regs], n: gsel.n, sex: gsel.sex, level: gsel.level })); } catch (e) {} }
+function updSexBlock() {
+  const o = G.on ? onlySex(G.q[G.i]) : null; $('#sexbtn').classList.toggle('blocked', !!o && o === SEX);
+  $('#gsexinfo').textContent = o ? `Uniquement sur le corps ${o === 'F' ? 'féminin' : 'masculin'}` + (o !== SEX ? ' : changez de corps en bas à gauche' : '') : '';
+}
+function pool() { const S = gsel.sex === 'B' ? ['M', 'F'] : [gsel.sex]; return EL.filter(e => gsel.cats.has(e.cat) && [...e.reg].some(r => gsel.regs.has(r)) && S.some(s => AVAIL[s].has(e.n))); }
+function openSetup() {
+  $('#setup').hidden = false;
+  $('#gcats').innerHTML = DEPTH.map((g, gi) => `<div class="gcol"><div class="ghead"><span class="gnum">${gi + 1}</span><span><b>${g.n}</b></span></div>` + g.cats.map(c => `<label class="chk"><input type="checkbox" data-c="${c}" ${gsel.cats.has(c) ? 'checked' : ''}>${ico(c)}${CATS[c].n}</label>`).join('') + '</div>').join('');
+  $('#gregs').innerHTML = Object.entries(REGIONS).map(([k, v]) => `<label class="chk"><input type="checkbox" data-r="${k}" ${gsel.regs.has(k) ? 'checked' : ''}>${v}</label>`).join('');
+  document.querySelectorAll('#gcount button').forEach(b => b.classList.toggle('on', b.dataset.n === gsel.n));
+  document.querySelectorAll('#gsex button').forEach(b => b.classList.toggle('on', b.dataset.sex === gsel.sex));
+  document.querySelectorAll('#glevel button').forEach(b => b.classList.toggle('on', b.dataset.lv === gsel.level)); $('#glvdesc').textContent = LVDESC[gsel.level]; updPool();
+}
+function updPool() {
+  const n = pool().length, nc = gsel.cats.size, tot = ALLCATS().length;
+  $('#gcatsum').textContent = nc === tot ? 'Toutes (' + tot + ')' : nc === 0 ? 'Aucune' : `${nc} sur ${tot}`;
+  $('#poolinfo').textContent = `${n} structure${n > 1 ? 's' : ''} disponible${n > 1 ? 's' : ''} · ${{ F: 'corps féminin', M: 'corps masculin', B: 'les deux corps' }[gsel.sex]}`;
+  $('#go').disabled = !n; saveSel();
+}
+$('#setup').addEventListener('change', (ev) => {
+  const i = ev.target; if (i.dataset.c) i.checked ? gsel.cats.add(+i.dataset.c) : gsel.cats.delete(+i.dataset.c);
+  if (i.dataset.r) i.checked ? gsel.regs.add(i.dataset.r) : gsel.regs.delete(i.dataset.r);
+  updPool();
+});
+$('#setup').addEventListener('click', (ev) => {
+  if (ev.target === $('#setup')) { setMode('rev'); return; }   // clic dans le vide autour du menu
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.dataset.lv) { gsel.level = b.dataset.lv; document.querySelectorAll('#glevel button').forEach(x => x.classList.toggle('on', x === b)); $('#glvdesc').textContent = LVDESC[gsel.level]; saveSel(); }
+  if (b.dataset.sex) { gsel.sex = b.dataset.sex; document.querySelectorAll('#gsex button').forEach(x => x.classList.toggle('on', x === b)); updPool(); }
+  if (b.dataset.n) { gsel.n = b.dataset.n; document.querySelectorAll('#gcount button').forEach(x => x.classList.toggle('on', x === b)); saveSel(); }
+  if (b.dataset.all) { const on = b.dataset.all === '1'; const grp = b.dataset.grp; if (grp === 'c') { gsel.cats = new Set(on ? ALLCATS() : []); } else gsel.regs = new Set(on ? ['T', 'R', 'S', 'I'] : []); openSetup(); }
+  if (b.id === 'go') startGame();
+  if (b.id === 'cancelsetup') setMode('rev');
+});
+function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function startGame() {
+  let q = shuffle(pool().map(e => e.n)); if (gsel.n !== 'all') q = q.slice(0, +gsel.n);
+  if (!SAVED_CATS) SAVED_CATS = { ...catMode };
+  if (gsel.sex !== 'B' && gsel.sex !== SEX) build(gsel.sex);
+  // mode expert : les catégories interrogées ne doivent pas être effacées (le joueur règle le reste)
+  if (gsel.level === 'expert') { for (const c of gsel.cats) if (catMode[c] === 'h') catMode[c] = c === 5 || c === 13 ? 't' : 'v'; renderLayers(); applyVis(); }
+  Object.assign(G, { on: true, q, i: 0, tries: 0, good: 0, done: 0, misses: [], t0: performance.now(), lock: false, level: gsel.level });
+  $('#setup').hidden = true; $('#hud').hidden = false; $('#end').hidden = true; nextQ(); tick();
+}
+function tick() { if (!G.on) return; const s = Math.floor((performance.now() - G.t0) / 1000); $('#gtime').textContent = `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; G.timer = setTimeout(tick, 250); }
+function updHud() { $('#gpct').textContent = G.done ? Math.round(G.good / G.done * 100) + ' %' : '— %'; $('#gprog').textContent = `${Math.min(G.i + 1, G.q.length)} / ${G.q.length}`; $('#gbar').style.width = (G.i / G.q.length * 100) + '%'; }
+function nextQ() {
+  if (G.i >= G.q.length) return finish();
+  G.tries = 0; G.lock = false; const n = G.q[G.i], el = byName.get(n); const o = onlySex(n);
+  if (G.level !== 'expert') {
+    // facile : la catégorie seule ; intermédiaire : sa grande famille (le joueur peut en ajouter dans les calques)
+    if (o && o !== SEX) build(o);
+    const show = G.level === 'inter' ? DEPTH.find(g => g.cats.includes(el.cat)).cats : [el.cat];
+    for (let c = 1; c <= 15; c++) catMode[c] = show.includes(c) ? 'v' : 'h'; renderLayers(); applyVis();
+  }
+  $('#gq').innerHTML = (o ? `<i class="sd ${o.toLowerCase()}" title="Uniquement sur le corps ${o === 'F' ? 'féminin' : 'masculin'}"></i>` : '') + `<span></span>`; $('#gq span').textContent = n;
+  $("#gcat").innerHTML = `${ico(el.cat)}${CATS[el.cat].n}`; updTabs();
+  $('#gtries').innerHTML = '<i></i><i></i><i></i>'; updHud();
+}
+function flash(list, col, ms, k = 0.9) { for (const m of list) flashes.set(m, { col, k }); applyVis(); setTimeout(() => { for (const m of list) flashes.delete(m); applyVis(); }, ms); }
+function gameClick(m) {
+  if (REVEAL) { if (REVEAL.has(m)) nextAfterReveal(); return; }
+  if (G.lock) return; const n = G.q[G.i];
+  if (m.userData.tags.has(n)) {
+    G.lock = true; if (G.tries === 0) G.good++; else G.misses.push(n); G.done++;
+    flash(elMeshes.get(n), 0x22e07a, 700); toast(G.tries === 0 ? 'Bravo !' : 'Trouvé', 'good', 900); G.i++; updHud(); setTimeout(nextQ, 650);
+  } else {
+    G.tries++; const was = m.userData.el.n; flash(elMeshes.get(was).filter(x => x.userData.el.n === was), 0xff3355, 700);
+    toast(`Non : ça, c'est « ${was} »`, 'bad', 1500);
+    $('#gtries').innerHTML = '<i class="x"></i>'.repeat(G.tries) + '<i></i>'.repeat(Math.max(0, 3 - G.tries));
+    if (G.tries >= 3) reveal();
+  }
+}
+function reveal() {
+  // réponse non trouvée : la structure est surlignée, tout le reste devient transparent ;
+  // le joueur clique dessus (ou de nouveau sur « Passer ») pour continuer
+  G.lock = true; const n = G.q[G.i]; G.misses.push(n); G.done++;
+  const o = onlySex(n); if (o && o !== SEX) build(o);
+  const ms = elMeshes.get(n) || []; REVEAL = new Set(ms);
+  for (const m of ms) flashes.set(m, { col: 0xffa21a, k: 0.75 });
+  applyVis(); focusOn(n, 2.2); updHud();
+  $('#gskip').textContent = 'Suivant'; $('#gskip').classList.add('next');
+  toast(`Voici « ${n} » : cliquez dessus pour continuer`, 'warn', 2600);
+}
+function nextAfterReveal() {
+  if (!REVEAL) return; for (const m of REVEAL) flashes.delete(m); REVEAL = null; applyVis();
+  $('#gskip').textContent = 'Passer'; $('#gskip').classList.remove('next');
+  G.i++; updHud(); nextQ();
+}
+$('#gskip').addEventListener('click', () => { if (!G.on) return; if (REVEAL) nextAfterReveal(); else if (!G.lock) reveal(); });
+$('#gquit').addEventListener('click', () => finish());
+function clearReveal() { if (REVEAL) { for (const m of REVEAL) flashes.delete(m); REVEAL = null; $('#gskip').textContent = 'Passer'; $('#gskip').classList.remove('next'); applyVis(); } }
+function finish() {
+  clearReveal(); if (!G.on) return; G.on = false; clearTimeout(G.timer); $('#hud').hidden = true; updTabs();
+  const s = Math.floor((performance.now() - G.t0) / 1000), pct = G.done ? Math.round(G.good / G.done * 100) : 0;
+  $('#end').hidden = false;
+  $('#endbody').innerHTML = `<div class="big">${pct} %</div><div class="stats"><div><b>${G.good}</b><span>du premier coup</span></div><div><b>${G.done}</b><span>répondues</span></div><div><b>${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}</b><span>temps</span></div></div>` +
+    (G.misses.length ? `<h3>À revoir (${G.misses.length})</h3><div class="chips">${[...new Set(G.misses)].map(n => `<button data-rev="${n}">${n}</button>`).join('')}</div>` : '<p class="perfect">Sans faute.</p>');
+}
+function endGame(silent) { clearReveal(); if (G.on) { G.on = false; clearTimeout(G.timer); } $('#hud').hidden = true; $('#end').hidden = true; updTabs(); }
+$('#end').addEventListener('click', (ev) => {
+  const b = ev.target.closest('button'); if (!b) return;
+  if (b.id === 'again') { $('#end').hidden = true; openSetup(); }
+  if (b.id === 'torev') setMode('rev');
+  if (b.dataset.rev) { setMode('rev'); select(b.dataset.rev, true); }
+});
+
+// ---------- Panneaux repliables ----------
+for (const [b, p] of [['#foldL', '#lp'], ['#foldR', '#rp']]) {
+  const btn = $(b), pan = $(p);
+  btn.addEventListener('click', () => {
+    const open = pan.classList.toggle('closed') === false; btn.classList.toggle('open', open);
+    btn.title = btn.ariaLabel = (open ? 'Replier ' : 'Ouvrir ') + (b === '#foldL' ? 'les calques' : 'la liste');
+    btn.classList.remove('pulse'); void btn.offsetWidth; btn.classList.add('pulse');
+  });
+}
+$('#helpbtn').addEventListener('click', () => $('#help').hidden = !$('#help').hidden);
+$('#help').addEventListener('click', (ev) => { if (ev.target.closest('[data-close]') || ev.target === $('#help')) $('#help').hidden = true; });
+
+// ---------- Boucle ----------
+function resize() { const w = canvas.clientWidth, h = canvas.clientHeight; if (canvas.width !== Math.round(w * renderer.getPixelRatio()) || canvas.height !== Math.round(h * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); } }
+function frame(now) {
+  resize();
+  stepCam(now); renderer.render(scene, camera);
+}
+window.__T = THREE; window.__anat = { EL, AVAIL, pool, CAM, GOAL, camera, build, select, setMode, view, catMode, applyVis, renderLayers, frame, meshes: () => meshes, elMeshes: () => elMeshes, G, startGame, gsel };
+(async () => {
+  const L = $('#loading'), bar = L.querySelector('i');
+  try { await loadReal(p => { bar.style.width = (p * 100).toFixed(0) + '%'; }); }
+  catch (err) { L.querySelector('span').textContent = 'Impossible de charger les modèles 3D (' + err.message + '). Rechargez la page.'; console.error(err); return; }
+  bar.style.width = '100%'; L.querySelector('span').textContent = 'Préparation de la scène…';
+  await new Promise(r => setTimeout(r, 30));
+  computeAvail(); build('M'); renderLayers(); $('#nstruct').textContent = `Structures (${EL.length})`;
+  if (!window.__noloop) renderer.setAnimationLoop(frame);
+  L.remove(); window.__ready = true;
+})();
+
+</script>
+</body>
+</html>
